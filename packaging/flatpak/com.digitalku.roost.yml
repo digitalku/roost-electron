@@ -30,6 +30,11 @@ finish-args:
   # local and Tailscale addresses, and Roost reaches out to nothing (ADR-0063 §4,
   # amended 2026-11-27).
   - --share=network
+  # The desktop's keyring, where Electron's safeStorage seals the key a library
+  # on another computer gave this one (ADR-0074 §3.2). Without it the sandbox
+  # has only the plain-text fallback, Roost keeps no key, and the password is
+  # asked at every open (found trying 0.4.0, 2026-11-29).
+  - --talk-name=org.freedesktop.secrets
 
 modules:
   # The runtime has no libvips, and sharp is built from source against one
