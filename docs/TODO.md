@@ -238,9 +238,10 @@ with permission to write as wide as it can be: the view written to the library i
   and *Add subtitle*. Until then those are absent, or refused with `not_allowed_remotely`.
 - 🟢 **Part 3: Open externally, saved back** (§3.6): a watched copy and `PUT /api/1/file/<id>`
   with the hash it was taken at, `409 changed_on_server`; `saveEdit` made to stream.
-- 🟢 **No keyring, no remembered token.** A session without the Secret Service (a script's
-  window, and probably the Flatpak without `--talk-name=org.freedesktop.secrets`) asks for the
-  password at every open, as ADR-0074 §3.2 chose. Try the Flatpak before the next release.
+- ☑ ~~**The Flatpak kept no token**~~, fixed in 0.4.0 (2026-11-29): the sandbox could not reach the
+  Secret Service, so the password was asked at every open. `--talk-name=org.freedesktop.secrets`,
+  at the owner's word, and two Flatpak windows then sealed the token `v11`, the keyring's. A
+  session with no keyring at all still asks every time, as ADR-0074 §3.2 chose.
 - 🟢 **A second window on the server does not redraw for a view changed from elsewhere**, as two
   windows on one machine do not: `settings.json` is read at the next open. No event exists.
 - 🟢 **The same build on both ends is `build` from `hello`**, and two unpackaged checkouts both say
