@@ -1,6 +1,6 @@
 {
   "name": "@roost/cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "The `roost` binary. A first-class frontend over the same services the desktop app uses.",

@@ -61,6 +61,18 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-11-29">
+      <description>
+        <p>A library can be opened from another computer on the same network.</p>
+        <ul>
+          <li>Share on this network… in the ☰ menu now works in this Flatpak, for a phone with Roost Remote and for another computer.</li>
+          <li>On the other computer, Connect to a Roost on this network… on the start screen asks for the address and the library's password, and the library then opens as if it were there: pictures, video, tags, ratings, notes, folders and the view, written to the library itself.</li>
+          <li>Copy file, Copy image, dragging out and Export download the file first. Importing into a library on another computer, and opening its files in other applications, are not possible yet.</li>
+          <li>The password is asked once; the system's keyring then remembers this computer.</li>
+          <li>Both computers need the same version of Roost.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-11-27">
       <description>
         <p>A library can have a password.</p>
