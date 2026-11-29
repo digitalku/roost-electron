@@ -26,8 +26,16 @@ export const REMOTE_API_VERSION = 1;
 /** ADR-0072 §3.7. Unassigned by IANA, and easy to say. */
 export const DEFAULT_REMOTE_PORT = 7387;
 
-/** A JSON body larger than this is not a request this build sends. */
-const MAX_BODY = 1024 * 1024;
+/** A pairing larger than this is not one a client sends. Read before a token is checked. */
+const MAX_PAIR_BODY = 64 * 1024;
+
+/**
+ * A request larger than this is not one this build sends. `asset:saveText`
+ * carries a text of up to 2 MiB (ADR-0070 §3.4), and JSON escapes a control
+ * character as six bytes, so 16 MiB is the worst case with room to spare
+ * (ADR-0074 §3.3). Only a paired device gets this far.
+ */
+const MAX_REQUEST_BODY = 16 * 1024 * 1024;
 
 /** Server-sent events need traffic now and then, or a proxy or a phone gives up on them. */
 const HEARTBEAT_MS = 25_000;
@@ -143,7 +151,7 @@ export class LibrarySharing {
   follow(library: SharedLibrary | undefined): Promise<SharingStatus> {
     return this.#serially(async () => {
       if (library?.id !== this.#library?.id) {
-        this.#endStreams();
+        this.#endStreams(true);
         await this.#store?.settled();
         this.#store =
           library === undefined ? undefined : new DeviceStore(this.#stateDir, library.id);
@@ -275,7 +283,7 @@ export class LibrarySharing {
     this.#server = undefined;
     if (this.#heartbeat !== undefined) clearInterval(this.#heartbeat);
     this.#heartbeat = undefined;
-    this.#endStreams();
+    this.#endStreams(true);
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
       server.closeAllConnections();
@@ -283,7 +291,25 @@ export class LibrarySharing {
     log.info("stopped sharing");
   }
 
-  #endStreams(): void {
+  /**
+   * Ends every stream, saying `library:lost` first when the library stops
+   * being shared (RR-12): closed, another opened, the box unticked, or a quit.
+   * Without it a client cannot tell a library that has gone from a network
+   * that dropped for a moment, and goes on reconnecting to nothing.
+   */
+  #endStreams(lost = false): void {
+    const library = this.#library;
+    if (lost && library !== undefined) {
+      const event: Event = {
+        type: "library:lost",
+        root: library.root,
+        name: library.name,
+        movedTo: null,
+        movedName: null,
+      };
+      const line = `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+      for (const stream of this.#streams) stream.response.write(line);
+    }
     for (const stream of [...this.#streams]) this.#endStream(stream);
   }
 
@@ -344,7 +370,7 @@ export class LibrarySharing {
       return problem(response, 429, "too_many_attempts", "Too many wrong passwords; wait a minute");
     }
 
-    const body = await readJson(request);
+    const body = await readJson(request, MAX_PAIR_BODY);
     if (body === undefined) return problem(response, 400, "invalid_request", "Not JSON");
     const password = Reflect.get(body, "password");
     const name = Reflect.get(body, "device");
@@ -372,7 +398,7 @@ export class LibrarySharing {
   }
 
   async #request(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const body = await readJson(request);
+    const body = await readJson(request, MAX_REQUEST_BODY);
     if (body === undefined) return problem(response, 400, "invalid_request", "Not JSON");
     const checked = checkRequest(body);
     if (!checked.ok) return problem(response, 400, "invalid_request", checked.reason);
@@ -586,13 +612,16 @@ function bearer(request: IncomingMessage): string | undefined {
   return match?.[1]?.toLowerCase();
 }
 
-async function readJson(request: IncomingMessage): Promise<Record<string, unknown> | undefined> {
+async function readJson(
+  request: IncomingMessage,
+  limit: number,
+): Promise<Record<string, unknown> | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY) return undefined;
+    if (size > limit) return undefined;
     chunks.push(buffer);
   }
   try {

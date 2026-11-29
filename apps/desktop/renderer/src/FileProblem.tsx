@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { invoke, onEvent } from "./bridge.js";
 import { badgeOf, capabilityOfReason, decoderOf, explainFailure } from "./deriveReason.js";
 import { counted } from "./format.js";
+import { useRemote } from "./library/remote.js";
 
 /**
  * Why this file has no picture, and what can be done about it (ADR-0050).
@@ -35,6 +36,7 @@ export function FileProblem({
   /** Off where something above has already said the line, as the preview does. */
   readonly heading?: boolean;
 }): React.JSX.Element | null {
+  const remote = useRemote();
   const reason = detail.undrawn;
   const tool = reason === null ? undefined : capabilityOfReason(reason);
   const [capabilities, setCapabilities] = useState<readonly WireCapability[]>([]);
@@ -97,15 +99,23 @@ export function FileProblem({
               ? `Try again (${counted(waiting)} files)`
               : "Try again"}
         </button>
-        <button
-          type="button"
-          onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
-        >
-          Open externally
-        </button>
-        <button type="button" onClick={() => void invoke({ type: "asset:reveal", id: detail.id })}>
-          Show in folder
-        </button>
+        {/* The file is on another machine (ADR-0074 §3.3). */}
+        {!remote && (
+          <>
+            <button
+              type="button"
+              onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
+            >
+              Open externally
+            </button>
+            <button
+              type="button"
+              onClick={() => void invoke({ type: "asset:reveal", id: detail.id })}
+            >
+              Show in folder
+            </button>
+          </>
+        )}
       </div>
     </section>
   );
@@ -128,6 +138,9 @@ function Install({
   readonly backend: WireCapability | undefined;
   readonly onInstalled: () => void;
 }): React.JSX.Element | null {
+  // Installing on another machine is its owner's (ADR-0074 §3.3); the command
+  // is still shown, to be run there.
+  const remote = useRemote();
   const [copied, setCopied] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [said, setSaid] = useState<string | undefined>();
@@ -175,7 +188,7 @@ function Install({
         <button type="button" onClick={() => void copy()}>
           {copied ? "Copied" : "Copy command"}
         </button>
-        {name !== undefined && (
+        {name !== undefined && !remote && (
           <button type="button" onClick={() => void install()} disabled={installing}>
             {installing ? "Installing…" : "Install it"}
           </button>

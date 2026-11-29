@@ -11,6 +11,7 @@ import { dragOneAsset } from "../dnd.js";
 import { FileProblem } from "../FileProblem.js";
 import { bytes, counted } from "../format.js";
 import type { ConfirmRequest } from "../grid/trash-actions.js";
+import { useRemote } from "../library/remote.js";
 import { Placeholder } from "../Placeholder.js";
 import { useRedrawn } from "../redrawn.js";
 import { fallbackToGrid, previewSrc, showLoaded } from "../thumbnail.js";
@@ -134,6 +135,7 @@ export function Inspector({
   onConfirm,
   onDragOut,
 }: InspectorProps): React.JSX.Element | null {
+  const remote = useRemote();
   const [detail, setDetail] = useState<WireAssetDetail | undefined>();
   const [summary, setSummary] = useState<WireSelectionSummary | undefined>();
 
@@ -294,12 +296,15 @@ export function Inspector({
       <Subtitles detail={detail} onSaved={read} />
       <Metadata detail={detail} />
 
-      <button
-        type="button"
-        onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
-      >
-        Open externally
-      </button>
+      {/* Not for a file on another machine, until it can be saved back (ADR-0074 §3.6). */}
+      {!remote && (
+        <button
+          type="button"
+          onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
+        >
+          Open externally
+        </button>
+      )}
     </aside>
   );
 }
@@ -334,6 +339,7 @@ function Subtitles({
   readonly detail: WireAssetDetail;
   readonly onSaved: () => void;
 }): React.JSX.Element | null {
+  const remote = useRemote();
   if (detail.subtitles.length === 0) return null;
 
   return (
@@ -348,20 +354,24 @@ function Subtitles({
               {track.lang !== null && <span className="subtitle-lang">{track.lang}</span>}
             </span>
             <span className="subtitle-actions">
-              <button
-                type="button"
-                title="Open in the application that owns it"
-                onClick={() => void invoke({ type: "asset:openExternally", id: track.id })}
-              >
-                Open
-              </button>
-              <button
-                type="button"
-                title="Show the file where it lives"
-                onClick={() => void invoke({ type: "asset:reveal", id: track.id })}
-              >
-                Show in file manager
-              </button>
+              {!remote && (
+                <>
+                  <button
+                    type="button"
+                    title="Open in the application that owns it"
+                    onClick={() => void invoke({ type: "asset:openExternally", id: track.id })}
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    title="Show the file where it lives"
+                    onClick={() => void invoke({ type: "asset:reveal", id: track.id })}
+                  >
+                    Show in file manager
+                  </button>
+                </>
+              )}
               {/* No confirmation: `Delete` is the trash everywhere in Roost,
                   and the trash is reversible (ADR-0022). A dialog here would
                   teach people to dismiss dialogs, and the next one is the

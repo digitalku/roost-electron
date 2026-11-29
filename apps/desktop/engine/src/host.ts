@@ -747,6 +747,7 @@ export class EngineHost {
       case "remote:status":
       case "remote:share":
       case "remote:revoke":
+      case "remote:find":
         // A dialog belongs to a window and this process has none, the clipboard
         // and the browser belong to the desktop, quitting is the application's
         // business rather than the library's, and which build this is belongs

@@ -111,7 +111,11 @@ export function destinations(
   recent: readonly WireRecentLibrary[],
   openRoot: string,
 ): WireRecentLibrary[] {
-  const offered = recent.filter((library) => library.available && library.root !== openRoot);
+  // Only libraries on this machine: a transfer copies files from one folder to
+  // another, and a library elsewhere is not a folder here (ADR-0074 §3.3).
+  const offered = recent.filter(
+    (library) => library.available && library.root !== openRoot && library.remote === undefined,
+  );
   return [
     ...offered.filter((library) => library.pinned),
     ...offered.filter((library) => !library.pinned),

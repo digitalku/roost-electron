@@ -44,6 +44,12 @@ export interface AddMenuProps {
   readonly onNewFolder: () => void;
   /** An import is running, and there is one at a time (`useImport`). */
   readonly busy: boolean;
+  /**
+   * The library is on another machine, where importing from this one is not
+   * built yet (ADR-0074 §3.9): the three imports are absent, and the files
+   * and folders made here are not.
+   */
+  readonly remote: boolean;
 }
 
 export function AddMenu({
@@ -55,6 +61,7 @@ export function AddMenu({
   onImportEagle,
   onNewFolder,
   busy,
+  remote,
 }: AddMenuProps): React.JSX.Element {
   /**
    * Whether the item just chosen opens a dialog.
@@ -158,39 +165,43 @@ export function AddMenu({
             <span className="menu-label">New folder…</span>
           </DropdownMenu.Item>
 
-          <DropdownMenu.Separator className="menu-separator" />
+          {!remote && (
+            <>
+              <DropdownMenu.Separator className="menu-separator" />
 
-          {/*
-            Disabled while a run is going, because `useImport` holds one at a
-            time — two would interleave a journal's worth of records with one
-            status bar to report them. Disabled rather than absent: an item that
-            vanishes mid-import is a menu that changes shape while being read.
-          */}
-          <DropdownMenu.Item className="menu-item" disabled={busy} onSelect={onImportFiles}>
-            <span className="menu-mark" />
-            <span className="menu-label">Import files…</span>
-            <span className="menu-accelerator">Ctrl+I</span>
-          </DropdownMenu.Item>
+              {/*
+                Disabled while a run is going, because `useImport` holds one at a
+                time — two would interleave a journal's worth of records with one
+                status bar to report them. Disabled rather than absent: an item that
+                vanishes mid-import is a menu that changes shape while being read.
+              */}
+              <DropdownMenu.Item className="menu-item" disabled={busy} onSelect={onImportFiles}>
+                <span className="menu-mark" />
+                <span className="menu-label">Import files…</span>
+                <span className="menu-accelerator">Ctrl+I</span>
+              </DropdownMenu.Item>
 
-          <DropdownMenu.Item className="menu-item" disabled={busy} onSelect={onImportFolder}>
-            <span className="menu-mark" />
-            <span className="menu-label">Import folder…</span>
-            <span className="menu-accelerator">Ctrl+Shift+I</span>
-          </DropdownMenu.Item>
+              <DropdownMenu.Item className="menu-item" disabled={busy} onSelect={onImportFolder}>
+                <span className="menu-mark" />
+                <span className="menu-label">Import folder…</span>
+                <span className="menu-accelerator">Ctrl+Shift+I</span>
+              </DropdownMenu.Item>
 
-          {/*
-            In this group and not a separator away from it: it is an import, and
-            the group is "where the bytes come from". No accelerator — the two
-            above have the obvious pair, and a third would be an arbitrary
-            keystroke for something somebody does once.
+              {/*
+                In this group and not a separator away from it: it is an import, and
+                the group is "where the bytes come from". No accelerator — the two
+                above have the obvious pair, and a third would be an arbitrary
+                keystroke for something somebody does once.
 
-            It goes through a native chooser like the other two, so
-            `opening.current` stays false and Radix may take the focus back.
-          */}
-          <DropdownMenu.Item className="menu-item" disabled={busy} onSelect={onImportEagle}>
-            <span className="menu-mark" />
-            <span className="menu-label">Import from Eagle…</span>
-          </DropdownMenu.Item>
+                It goes through a native chooser like the other two, so
+                `opening.current` stays false and Radix may take the focus back.
+              */}
+              <DropdownMenu.Item className="menu-item" disabled={busy} onSelect={onImportEagle}>
+                <span className="menu-mark" />
+                <span className="menu-label">Import from Eagle…</span>
+              </DropdownMenu.Item>
+            </>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

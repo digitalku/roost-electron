@@ -126,7 +126,18 @@ export type Event =
       readonly type: "install:progress";
       readonly backend: InstallableBackend;
       readonly line: string;
-    };
+    }
+  /**
+   * The connection to a library on another machine dropped, or came back
+   * (ADR-0074 §3.8). Main's, never an engine's. Coming back is followed by a
+   * `library:changed`, because what happened meanwhile is not repeated.
+   */
+  | { readonly type: "remote:connection"; readonly state: RemoteConnectionState };
+
+/** What the connection to another machine is doing. */
+export const REMOTE_CONNECTION_STATES = ["connected", "reconnecting"] as const;
+
+export type RemoteConnectionState = (typeof REMOTE_CONNECTION_STATES)[number];
 
 export type EventType = Event["type"];
 export type EventOf<T extends EventType> = Extract<Event, { type: T }>;
@@ -275,6 +286,12 @@ export const EVENT_VALIDATORS: {
     const line = readNonEmpty(source, "line");
     if (!line.ok) return line;
     return ok({ type: "install:progress", backend: backend.value, line: line.value });
+  },
+
+  "remote:connection": (source) => {
+    const state = readOneOf(source, "state", REMOTE_CONNECTION_STATES);
+    if (!state.ok) return state;
+    return ok({ type: "remote:connection", state: state.value });
   },
 };
 

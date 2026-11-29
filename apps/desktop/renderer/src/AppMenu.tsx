@@ -84,6 +84,12 @@ export interface AppMenuProps {
    */
   readonly onAbout: () => void;
   readonly onQuit: () => void;
+  /**
+   * The library is on another machine (ADR-0074 §3.3). Renaming it, its
+   * password and sharing it are its owner's, at that machine, so those items
+   * are absent rather than disabled.
+   */
+  readonly remote: boolean;
 }
 
 export function AppMenu({
@@ -101,6 +107,7 @@ export function AppMenu({
   onReclaim,
   onAbout,
   onQuit,
+  remote,
 }: AppMenuProps): React.JSX.Element {
   return (
     <DropdownMenu.Root>
@@ -165,12 +172,14 @@ export function AppMenu({
 
           <DropdownMenu.Separator className="menu-separator" />
 
-          <DropdownMenu.Item className="menu-item" onSelect={onRenameLibrary}>
-            <span className="menu-mark" />
-            <span className="menu-label">Rename library…</span>
-          </DropdownMenu.Item>
+          {!remote && (
+            <DropdownMenu.Item className="menu-item" onSelect={onRenameLibrary}>
+              <span className="menu-mark" />
+              <span className="menu-label">Rename library…</span>
+            </DropdownMenu.Item>
+          )}
 
-          {hasPassword ? (
+          {remote ? null : hasPassword ? (
             <>
               <DropdownMenu.Item className="menu-item" onSelect={() => onPassword("change")}>
                 <span className="menu-mark" />
@@ -188,10 +197,12 @@ export function AppMenu({
             </DropdownMenu.Item>
           )}
 
-          <DropdownMenu.Item className="menu-item" onSelect={onShare}>
-            <span className="menu-mark" />
-            <span className="menu-label">Share on this network…</span>
-          </DropdownMenu.Item>
+          {!remote && (
+            <DropdownMenu.Item className="menu-item" onSelect={onShare}>
+              <span className="menu-mark" />
+              <span className="menu-label">Share on this network…</span>
+            </DropdownMenu.Item>
+          )}
 
           <DropdownMenu.Item className="menu-item" onSelect={onCloseLibrary}>
             <span className="menu-mark" />

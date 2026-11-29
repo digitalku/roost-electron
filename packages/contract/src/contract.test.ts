@@ -116,6 +116,7 @@ describe("validating a request", () => {
       "remote:status",
       "remote:share",
       "remote:revoke",
+      "remote:find",
       "app:quit",
       "app:about",
       "library:stats",
@@ -875,6 +876,19 @@ describe("validating an envelope", () => {
     expect(checkEvent({ type: "install:progress", backend: "images", line: "x" }).ok).toBe(false);
     // A blank line is the package manager drawing rather than saying.
     expect(checkEvent({ type: "install:progress", backend: "media", line: " " }).ok).toBe(false);
+  });
+
+  it("says how the connection to another machine is doing, and nothing else (ADR-0074)", () => {
+    expect(checkEvent({ type: "remote:connection", state: "reconnecting" })).toEqual({
+      ok: true,
+      value: { type: "remote:connection", state: "reconnecting" },
+    });
+    expect(checkEvent({ type: "remote:connection", state: "gone" }).ok).toBe(false);
+    expect(checkRequest({ type: "remote:find", address: "192.168.1.20" })).toEqual({
+      ok: true,
+      value: { type: "remote:find", address: "192.168.1.20" },
+    });
+    expect(checkRequest({ type: "remote:find", address: "" }).ok).toBe(false);
   });
 
   it("carries a fold's progress as two whole byte counts", () => {

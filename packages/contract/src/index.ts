@@ -100,6 +100,7 @@ export {
   type WireReclaimable,
   type WireRedrawn,
   type WireRemoteDevice,
+  type WireRemoteFound,
   type WireRemoteStatus,
   type WireRemoval,
   type WireSection,
@@ -141,6 +142,8 @@ export {
   type EventOf,
   type EventType,
   isEventType,
+  REMOTE_CONNECTION_STATES,
+  type RemoteConnectionState,
 } from "./event.js";
 export {
   checkRequest,

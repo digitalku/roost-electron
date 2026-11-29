@@ -571,6 +571,17 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+/* The machine a library on another one is on, beside its name (ADR-0074). */
+.bar-remote {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .bar-actions {
   display: flex;
   /* Pinned to the right edge of the column, so the search field takes
@@ -718,6 +729,23 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.status .path[data-reconnecting] {
+  color: var(--warning);
+}
+
+/* The picker's Connect form (ADR-0074 §3.2), under the three buttons. */
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.connect-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 /* ── The recent list on the picker (`UI_SPEC.md` §3) ─────────────────────── */

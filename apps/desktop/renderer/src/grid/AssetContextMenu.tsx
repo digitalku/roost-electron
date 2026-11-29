@@ -9,6 +9,7 @@ import type {
 import { ContextMenu } from "radix-ui";
 import { useRef, useState } from "react";
 import { invoke } from "../bridge.js";
+import { useRemote } from "../library/remote.js";
 import { playhead, usePlayer } from "../preview/playhead.js";
 import { timecode } from "../timecode.js";
 import { destinations, TransferMenu } from "./TransferMenu.js";
@@ -154,6 +155,10 @@ export function AssetContextMenu({
   onRemoveFromFolder,
   children,
 }: AssetContextMenuProps): React.JSX.Element {
+  // A library on another machine (ADR-0074 §3.3): what needs a file on this
+  // machine, or a path on that one, is absent rather than disabled.
+  const remote = useRemote();
+  const transfers = libraryRoot !== undefined && onTransfer !== undefined && !remote;
   const count = ids.length;
   const only = count === 1 ? ids[0] : undefined;
   const background = count === 0 && onPaste !== undefined && onNewFile !== undefined;
@@ -321,7 +326,7 @@ export function AssetContextMenu({
       </ContextMenu.Item>
     );
 
-  const openExternally = (
+  const openExternally = remote ? null : (
     <ContextMenu.Item
       className="menu-item"
       disabled={only === undefined}
@@ -340,7 +345,7 @@ export function AssetContextMenu({
         if (open) {
           restoreTo.current =
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          if (libraryRoot !== undefined && onTransfer !== undefined && count > 0) {
+          if (transfers && libraryRoot !== undefined && count > 0) {
             setLibraries(undefined);
             void invoke({ type: "recent:list" }).then((outcome) => {
               // A list that cannot be read offers nothing, which the submenu
@@ -374,12 +379,16 @@ export function AssetContextMenu({
                all three make an asset, and the only difference between them is
                where the bytes come from. */
             <>
-              <ContextMenu.Item className="menu-item" onSelect={() => onPaste?.()}>
-                <span className="menu-mark" />
-                <span className="menu-label">Paste</span>
-              </ContextMenu.Item>
+              {!remote && (
+                <>
+                  <ContextMenu.Item className="menu-item" onSelect={() => onPaste?.()}>
+                    <span className="menu-mark" />
+                    <span className="menu-label">Paste</span>
+                  </ContextMenu.Item>
 
-              <ContextMenu.Separator className="menu-separator" />
+                  <ContextMenu.Separator className="menu-separator" />
+                </>
+              )}
 
               {/* One item, and it asks for the name: a file called `untitled`
                   is a file somebody has to rename, and the extension is part of
@@ -410,16 +419,18 @@ export function AssetContextMenu({
                 </>
               )}
 
-              <ContextMenu.Item
-                className="menu-item"
-                disabled={only === undefined}
-                onSelect={() => {
-                  if (only !== undefined) void invoke({ type: "asset:reveal", id: only });
-                }}
-              >
-                <span className="menu-mark" />
-                <span className="menu-label">Show in file manager</span>
-              </ContextMenu.Item>
+              {!remote && (
+                <ContextMenu.Item
+                  className="menu-item"
+                  disabled={only === undefined}
+                  onSelect={() => {
+                    if (only !== undefined) void invoke({ type: "asset:reveal", id: only });
+                  }}
+                >
+                  <span className="menu-mark" />
+                  <span className="menu-label">Show in file manager</span>
+                </ContextMenu.Item>
+              )}
 
               {frames && (
                 <>
@@ -454,15 +465,22 @@ export function AssetContextMenu({
                   remove, which the cards say without asking the engine. */}
               <ContextMenu.Separator className="menu-separator" />
 
-              <ContextMenu.Item className="menu-item" onSelect={() => chooseThumbnail("clipboard")}>
-                <span className="menu-mark" />
-                <span className="menu-label">Set thumbnail from clipboard</span>
-              </ContextMenu.Item>
+              {!remote && (
+                <>
+                  <ContextMenu.Item
+                    className="menu-item"
+                    onSelect={() => chooseThumbnail("clipboard")}
+                  >
+                    <span className="menu-mark" />
+                    <span className="menu-label">Set thumbnail from clipboard</span>
+                  </ContextMenu.Item>
 
-              <ContextMenu.Item className="menu-item" onSelect={() => chooseThumbnail("file")}>
-                <span className="menu-mark" />
-                <span className="menu-label">Set thumbnail from file…</span>
-              </ContextMenu.Item>
+                  <ContextMenu.Item className="menu-item" onSelect={() => chooseThumbnail("file")}>
+                    <span className="menu-mark" />
+                    <span className="menu-label">Set thumbnail from file…</span>
+                  </ContextMenu.Item>
+                </>
+              )}
 
               <ContextMenu.Item className="menu-item" onSelect={refreshThumbnail}>
                 <span className="menu-mark" />
@@ -505,12 +523,14 @@ export function AssetContextMenu({
                 <span className="menu-label">Copy image</span>
               </ContextMenu.Item>
 
-              <ContextMenu.Item className="menu-item" onSelect={copyPaths}>
-                <span className="menu-mark" />
-                <span className="menu-label">
-                  {count === 1 ? "Copy path" : `Copy ${count} paths`}
-                </span>
-              </ContextMenu.Item>
+              {!remote && (
+                <ContextMenu.Item className="menu-item" onSelect={copyPaths}>
+                  <span className="menu-mark" />
+                  <span className="menu-label">
+                    {count === 1 ? "Copy path" : `Copy ${count} paths`}
+                  </span>
+                </ContextMenu.Item>
+              )}
 
               <ContextMenu.Item className="menu-item" onSelect={() => void exportTo()}>
                 <span className="menu-mark" />
@@ -519,13 +539,13 @@ export function AssetContextMenu({
                 </span>
               </ContextMenu.Item>
 
-              {libraryRoot !== undefined && onTransfer !== undefined && (
+              {transfers && (
                 <>
                   <ContextMenu.Separator className="menu-separator" />
                   <TransferMenu
                     libraries={libraries}
                     busy={transferring === true}
-                    onPick={(target, take) => onTransfer(ids, target, take)}
+                    onPick={(target, take) => onTransfer?.(ids, target, take)}
                   />
                 </>
               )}

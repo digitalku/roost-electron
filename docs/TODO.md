@@ -140,6 +140,18 @@ Two things that are no longer blocked, but are still easy to get wrong:
     `libx264`; `-c:v libopenh264` is the spelling that works. Any future fixture meant to be
     *played* has to say so explicitly.
 
+- ☑ ~~**The window checks need Chromium's sandbox helper set up again**~~ (found 2026-11-29, set up
+  by the owner the same day; `check-sandbox.mjs` 16 of 16 again). Needed after every reinstall of
+  Electron. On
+  Ubuntu 26.04 `kernel.apparmor_restrict_unprivileged_userns` is 1, so Chromium falls back to the
+  setuid `chrome-sandbox`, and `node_modules/.pnpm/electron@43.4.1/…/dist/chrome-sandbox` is owned
+  by `orion` with mode 755: a window launched from a script aborts before it draws. Fixed for the
+  owner to run, once per install of Electron:
+  `sudo chown root:root node_modules/.pnpm/electron@43.4.1/node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/.pnpm/electron@43.4.1/node_modules/electron/dist/chrome-sandbox`.
+  Until it is, a check runs only with `ELECTRON_DISABLE_SANDBOX=1`, which `check-sandbox.mjs`
+  would rightly fail. A shell started without the desktop's environment also needs
+  `XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-0`.
+
 - 🟡 **Electron will use XWayland unless told not to.** The session is Wayland and both sockets
   are visible in the container, so `pnpm dev` passes `--ozone-platform-hint=auto`. Without it the
   window is blurry on a HiDPI screen and fractional scaling is wrong, which reads as a rendering
@@ -205,6 +217,34 @@ password, and deleting for good is allowed behind the client's confirmation.
   sends; `discover` takes a path under `staging/` although it is inside the library.
   `check-remote.mjs` 25 of 25, and tried from the emulator with the Photo Picker, the file picker
   and a share from Google Photos. Roost Remote's side is in its own repository.
+
+### A window onto another Roost (ADR-0074, part 1 built 2026-11-29)
+
+The owner asked whether a Roost window can open a library another one shares, as the phone does,
+with permission to write as wide as it can be: the view written to the library included. Accepted
+2026-11-29, every recommendation. Three parts, each usable alone.
+
+- ☑ ~~**Part 1: the window onto the library**~~, done 2026-11-29: `RemoteClient` and
+  `RemoteLibraries` in `@roost/server`, `remote.ts` in main, `remote:find`, `remote:connection`,
+  `remote` on a summary and a recent row; the allowlist widened (`REMOTE.md` 1.2); Copy file, Copy
+  image, a drag and Export by download; the owner's items absent. `check-remote-window.mjs`, 25
+  of 25, twice, with two windows.
+- ☑ ~~**Closing a shared library said nothing to a phone**~~, fixed 2026-11-29: RR-12 promised
+  `library:lost` and only a folder that moved sent it, so a client went on reconnecting to nothing.
+  Found by the two-window check. Roost Remote may want to check it treats a stream ending after
+  `library:lost` as the end.
+- 🟡 **Part 2: uploads** (§3.4): an import with its folders (`path` on the upload), counted and
+  stopped here; paste; `POST /api/1/stage` and a `stage:<uuid>` handle for *Set thumbnail from…*
+  and *Add subtitle*. Until then those are absent, or refused with `not_allowed_remotely`.
+- 🟢 **Part 3: Open externally, saved back** (§3.6): a watched copy and `PUT /api/1/file/<id>`
+  with the hash it was taken at, `409 changed_on_server`; `saveEdit` made to stream.
+- 🟢 **No keyring, no remembered token.** A session without the Secret Service (a script's
+  window, and probably the Flatpak without `--talk-name=org.freedesktop.secrets`) asks for the
+  password at every open, as ADR-0074 §3.2 chose. Try the Flatpak before the next release.
+- 🟢 **A second window on the server does not redraw for a view changed from elsewhere**, as two
+  windows on one machine do not: `settings.json` is read at the next open. No event exists.
+- 🟢 **The same build on both ends is `build` from `hello`**, and two unpackaged checkouts both say
+  `unpackaged`, so they connect whatever their commits. Fine for development.
 
 ### Flathub first (ADR-0063, decided 2026-10-25)
 

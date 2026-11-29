@@ -5,6 +5,7 @@ import type {
   ImportSubject,
   LibraryStats,
   LibrarySummary,
+  RemoteConnectionState,
   SidebarFolderRow,
   SidebarRow,
   SidebarTypeRow,
@@ -58,11 +59,13 @@ import { type Importing, useImport } from "./import/useImport.js";
 import { Inspector } from "./inspector/Inspector.js";
 import { JournalNotice } from "./JournalNotice.js";
 import { isTyping } from "./keyboard.js";
+import { ConnectForm } from "./library/ConnectForm.js";
 import { type Opening, OpeningStatus, openingName } from "./library/OpeningStatus.js";
 import { type PasswordChange, PasswordDialog } from "./library/PasswordDialog.js";
 import { PasswordPrompt } from "./library/PasswordPrompt.js";
 import { RecentList } from "./library/RecentList.js";
 import { RenameLibraryDialog } from "./library/RenameLibraryDialog.js";
+import { RemoteContext } from "./library/remote.js";
 import { ShareDialog } from "./library/ShareDialog.js";
 import { NavButtons } from "./NavButtons.js";
 import { NewFileDialog } from "./NewFileDialog.js";
@@ -227,6 +230,10 @@ export function App(): React.JSX.Element {
   const [recent, setRecent] = useState<readonly WireRecentLibrary[]>([]);
   /** The library whose folder left its path while it was open, if that is why the picker is up. */
   const [lost, setLost] = useState<EventOf<"library:lost"> | undefined>();
+  /** The machine the lost library was on, when it was another (ADR-0074 §3.8). */
+  const [lostRemote, setLostRemote] = useState<string | undefined>();
+  /** The picker's *Connect to a Roost on this network…* form is open. */
+  const [connecting, setConnecting] = useState(false);
   // A library that answered `password_required`, and whether the last answer
   // to it was wrong (ADR-0071 §3.2). The text typed is never held here.
   const [unlocking, setUnlocking] = useState<
@@ -328,6 +335,7 @@ export function App(): React.JSX.Element {
         }
         // The engine has already closed it (ADR-0056 §3.4).
         if (event.type === "library:lost") {
+          setLostRemote(opened?.summary.remote);
           setOpened(undefined);
           setProblem(undefined);
           setLost(event);
@@ -355,11 +363,11 @@ export function App(): React.JSX.Element {
    * engine records the open either way, so two call sites would be two chances
    * for them to diverge about what opening means.
    */
-  const openPath = async (path: string, password?: string) => {
+  const openPath = async (path: string, password?: string, name?: string) => {
     setLost(undefined);
     setBusy(true);
     const known = recent.find((entry) => entry.root === path);
-    const shown = known?.name ?? openingName(path, LIBRARY_SUFFIX);
+    const shown = name ?? known?.name ?? openingName(path, LIBRARY_SUFFIX);
     setOpening({ name: shown, fraction: undefined });
     const outcome = await invoke({
       type: "library:open",
@@ -437,15 +445,17 @@ export function App(): React.JSX.Element {
 
   if (opened !== undefined) {
     return (
-      <LibraryView
-        opened={opened}
-        generation={generation}
-        revision={revision}
-        onClose={() => void close()}
-        onImported={() => void readStats(opened.summary)}
-        onLeaving={expectRows}
-        problem={problem}
-      />
+      <RemoteContext.Provider value={opened.summary.remote}>
+        <LibraryView
+          opened={opened}
+          generation={generation}
+          revision={revision}
+          onClose={() => void close()}
+          onImported={() => void readStats(opened.summary)}
+          onLeaving={expectRows}
+          problem={problem}
+        />
+      </RemoteContext.Provider>
     );
   }
 
@@ -539,10 +549,39 @@ export function App(): React.JSX.Element {
           >
             New library…
           </button>
+          <button
+            type="button"
+            disabled={busy || connecting}
+            onClick={() => {
+              setConnecting(true);
+              setProblem(undefined);
+            }}
+          >
+            Connect to a Roost on this network…
+          </button>
         </div>
+        {connecting && (
+          <ConnectForm
+            busy={busy}
+            onCancel={() => setConnecting(false)}
+            onFound={(found) => {
+              setConnecting(false);
+              void (async () => {
+                const list = await invoke({ type: "recent:list" });
+                if (list.ok) setRecent(list.value);
+                await openPath(found.root, undefined, found.name);
+              })();
+            }}
+          />
+        )}
         <OpeningStatus opening={opening} />
         {lost !== undefined && (
-          <LostNotice lost={lost} busy={busy} onOpen={(root) => void openPath(root)} />
+          <LostNotice
+            lost={lost}
+            remote={lostRemote}
+            busy={busy}
+            onOpen={(root) => void openPath(root)}
+          />
         )}
         {problem !== undefined && <Problem problem={problem} />}
         <RecentList
@@ -557,7 +596,7 @@ export function App(): React.JSX.Element {
             name={unlocking.name}
             wrong={unlocking.wrong}
             busy={busy}
-            onSubmit={(password) => void openPath(unlocking.path, password)}
+            onSubmit={(password) => void openPath(unlocking.path, password, unlocking.name)}
             onCancel={() => setUnlocking(undefined)}
           />
         )}
@@ -841,14 +880,34 @@ function fileName(name: string): string {
  */
 function LostNotice({
   lost,
+  remote,
   busy,
   onOpen,
 }: {
   readonly lost: EventOf<"library:lost">;
+  /** The machine it was on, when it was another one (ADR-0074 §3.8). */
+  readonly remote: string | undefined;
   readonly busy: boolean;
   readonly onOpen: (root: string) => void;
 }): React.JSX.Element {
   const { movedTo, movedName } = lost;
+  if (remote !== undefined) {
+    return (
+      <div className="lost-notice" role="status">
+        <p>
+          {`${lost.name} on ${remote} is no longer open to this machine: it was closed or stopped being shared there, or this machine was unpaired.`}
+        </p>
+        <button
+          type="button"
+          data-variant="primary"
+          disabled={busy}
+          onClick={() => onOpen(lost.root)}
+        >
+          Open {lost.name} again
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="lost-notice" role="status">
       <p>
@@ -1066,6 +1125,15 @@ function LibraryView({
    */
   const [note, setNote] = useState<{ line: string; at: number } | undefined>();
   const [acted, setActed] = useState<WireProblem | undefined>();
+  /** How the connection to a library on another machine is doing (ADR-0074 §3.8). */
+  const [connection, setConnection] = useState<RemoteConnectionState>("connected");
+  useEffect(
+    () =>
+      onEvent((event) => {
+        if (event.type === "remote:connection") setConnection(event.state);
+      }),
+    [],
+  );
   /**
    * What is on screen, as one string.
    *
@@ -2386,7 +2454,10 @@ function LibraryView({
   const openAsset = useCallback(
     (id: string) => {
       if (!drawable(paging.assets, id)) {
-        void invoke({ type: "asset:openExternally", id });
+        // Refused for a library on another machine (ADR-0074 §3.6), and said.
+        void invoke({ type: "asset:openExternally", id }).then((outcome) => {
+          if (!outcome.ok) setActed(outcome.problem);
+        });
         return;
       }
       setPreviewing(true);
@@ -2441,6 +2512,7 @@ function LibraryView({
       onQuit={() => {
         void invoke({ type: "app:quit" });
       }}
+      remote={opened.summary.remote !== undefined}
     />
   );
 
@@ -2483,6 +2555,11 @@ function LibraryView({
             <header className="bar bar-sidebar">
               {appMenu}
               <h1 className="bar-title">{opened.summary.name}</h1>
+              {/* A library on another machine says which (ADR-0074 §3.2): some
+                  gestures cost a download here that they do not cost there. */}
+              {opened.summary.remote !== undefined && (
+                <span className="bar-remote">on {opened.summary.remote}</span>
+              )}
             </header>
             {/* Clicking a row replaces where the query looks and leaves the
                 bar's three filters standing (ADR-0035 §6), and the search field
@@ -2615,6 +2692,7 @@ function LibraryView({
                     onImportFolder={() => chooseAndImport("folders")}
                     onImportEagle={chooseEagle}
                     onNewFolder={() => newFolder(landing ?? null)}
+                    remote={opened.summary.remote !== undefined}
                   />
                 </div>
               </header>
@@ -2847,7 +2925,15 @@ function LibraryView({
         {/* Quiet and permanent for as long as it is true: another build holds
             meaning this one cannot show, and only the person can act on it. */}
         <JournalNotice notice={opened.summary.journal} />
-        <span className="path">{opened.summary.root}</span>
+        {opened.summary.remote === undefined ? (
+          <span className="path">{opened.summary.root}</span>
+        ) : (
+          <span className="path" data-reconnecting={connection === "reconnecting" || undefined}>
+            {connection === "reconnecting"
+              ? `Reconnecting to ${opened.summary.remote}…`
+              : `On ${opened.summary.remote}`}
+          </span>
+        )}
       </footer>
       {showing !== undefined && <Problem problem={showing} />}
       <ConfirmDialog

@@ -406,6 +406,12 @@ is listed here, so the order stays visible instead of becoming folklore.
   element per asset and a new element starts at full volume, so the level and the mute are seeded
   from `settings.json` and put on before an `autoPlay` clip can be heard.
   Stage 3 is a decision of its own
+- ☐ **A window onto another Roost** — ADR-0074, **accepted** 2026-11-29, from the user asking
+  whether a Roost window can open a library another one shares, as the phone does, writing as
+  widely as it can. **Part 1 done 2026-11-29**: the picker connects, the library opens with its
+  password, its pictures come over the network, the view and every engine write reach the
+  library, Copy file, a drag and Export download, and `check-remote-window.mjs` holds it to two
+  windows. Part 2 (uploads) and part 3 (Open externally, saved back) are in `TODO.md` §3.
 
 ## M5 — Discovery features ☐
 
@@ -452,6 +458,13 @@ support · library merge · on-image annotation.
 ---
 
 ## Decision status
+
+**ADR-0074 — a window onto another Roost** was proposed and **accepted** on 2026-11-29, every
+answer as recommended: the door in the picker and the recent list, one widened allowlist for every
+device, the password, the name, sharing, installing and transfers kept for the owner, the same
+build on both ends, Open externally saved back and built last, no token kept without a keyring,
+and `roost serve` separate. Part 1 built the same day. `REMOTE.md` revision 1.2, invariant 7 given
+its client half. No format change.
 
 **ADR-0073 — adding a file from a phone** was proposed and **accepted** on 2026-11-27, every answer
 as recommended, and built the same day on both sides. One file per `POST /api/1/upload`, as raw

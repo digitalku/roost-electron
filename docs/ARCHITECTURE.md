@@ -96,6 +96,15 @@ asks the engine to import that one path (`import:received`, ADR-0073): the bytes
 to a file, and the engine is given a path, never a buffer (invariant 12).
 `docs/REMOTE.md` is the protocol it speaks.
 
+It has a client half as well (ADR-0074): `RemoteClient`, a window's side of the same protocol, and
+`RemoteLibraries`, the libraries on other machines this one remembers, with their device tokens
+sealed by Electron's `safeStorage`. While one of those libraries is open, main's `remote.ts` is the
+route: the local engine holds no library (ADR-0020), a request goes to the other machine's
+`/api/1/request` unless it is the application's own (`KEPT_HERE`) or needs a file on the wrong
+machine (refused here, or downloaded first for Copy file, Copy image, a drag and Export), `roost://`
+is proxied to its `/bytes/`, and its events arrive from its stream. The renderer barely knows: the
+library's summary carries `remote`, the host, and a context hides what needs a file here.
+
 `@roost/contract` sits outside that chain. It is imported by `main`, `preload`, `renderer`, and
 `engine`, and it depends on nothing — not on `@roost/core`, not on Node built-ins, not on the
 DOM. It holds message shapes and their validators, so it must be loadable in a sandboxed
@@ -591,6 +600,9 @@ Violating any of these is a bug, regardless of what it enables:
    library on the local network** (ADR-0072): turned on by the owner per library, never by
    default, listening only while that library is open with a password, and answering only
    addresses that are not on the internet. A window that never ticks the box opens no socket.
+   And its client half (ADR-0074): **a window connecting to a library another Roost shares**, at
+   an address the owner typed, and only when every address that name has is not on the internet.
+   A window that never connects opens no connection.
 8. `@roost/core` depends on no other workspace package.
 9. Every user-authored mutation is journalled before it touches `index.db`. **One exception, by
    the user's choice** (ADR-0060): a thumbnail somebody chose is written to `thumbs/roost.db`

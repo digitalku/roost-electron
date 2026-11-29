@@ -59,7 +59,13 @@ export function RecentList({
               // read aloud, and a full filesystem path read one character at a
               // time is noise. The path is still on screen and in the tooltip.
               aria-label={entry.available ? `Open ${entry.name}` : `Try ${entry.name} again`}
-              title={entry.available ? entry.root : `${entry.root}\nMissing — click to try again`}
+              title={
+                entry.remote !== undefined
+                  ? `${entry.name} on ${entry.remote}`
+                  : entry.available
+                    ? entry.root
+                    : `${entry.root}\nMissing — click to try again`
+              }
               onClick={() => onOpen(entry.root)}
             >
               <span className="recent-name">{entry.name}</span>
@@ -72,7 +78,11 @@ export function RecentList({
                 test: happy-dom does no bidi. The mark forces the whole run back
                 into logical order without changing where it truncates.
               */}
-              <span className="recent-path">{`\u200e${entry.root}`}</span>
+              {/* A library on another machine is named by the machine: its
+                  root is an address, which is nothing to read (ADR-0074). */}
+              <span className="recent-path">
+                {entry.remote === undefined ? `\u200e${entry.root}` : `On ${entry.remote}`}
+              </span>
             </button>
             <span className="recent-when">
               {entry.available ? whenOpened(entry.openedAt, at) : "Missing"}

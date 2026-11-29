@@ -35,7 +35,7 @@ const log = logger("assets");
 const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 
 /** The thumbnail a drag's picture is made from: the size every asset has. */
-const DRAG_THUMBNAIL_SOURCE = 256;
+export const DRAG_THUMBNAIL_SOURCE = 256;
 
 /** How large a drag's picture is, on its longer edge. Explorer's is about this. */
 const DRAG_PICTURE_EDGE = 96;
@@ -114,7 +114,12 @@ export class AssetServer {
    * first drag of a session carries the icon and every one after it carries
    * the picture. The decoder is never loaded for a window nobody drags from.
    */
-  async dragPicture(id: AssetId): Promise<Buffer | undefined> {
+  dragPicture(id: AssetId): Promise<Buffer | undefined> {
+    return this.dragPictureOf(this.#open?.index.thumbnail(id, DRAG_THUMBNAIL_SOURCE));
+  }
+
+  /** {@link dragPicture} from a thumbnail's bytes, wherever they came from (ADR-0074 §3.5). */
+  async dragPictureOf(thumbnail: Buffer | undefined): Promise<Buffer | undefined> {
     const media = this.#media;
     if (media === undefined) {
       void import("@roost/media").then((loaded) => {
@@ -122,7 +127,6 @@ export class AssetServer {
       });
       return undefined;
     }
-    const thumbnail = this.#open?.index.thumbnail(id, DRAG_THUMBNAIL_SOURCE);
     if (thumbnail === undefined) return undefined;
     try {
       return await media.dragPicture(thumbnail, DRAG_PICTURE_EDGE);

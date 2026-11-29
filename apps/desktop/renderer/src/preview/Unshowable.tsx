@@ -1,7 +1,7 @@
 import type { WireAssetDetail } from "@roost/contract";
-import { invoke } from "../bridge.js";
 import { badgeOf, codecName } from "../deriveReason.js";
 import { FileProblem } from "../FileProblem.js";
+import { OpenExternally } from "../OpenExternally.js";
 import { KindGlyph } from "../Placeholder.js";
 import { duration } from "../timecode.js";
 
@@ -58,13 +58,7 @@ export function Unshowable({
         <FileProblem detail={detail} heading={cardHeading} />
       ) : (
         <div className="preview-unshowable-actions">
-          <button
-            type="button"
-            data-variant="primary"
-            onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
-          >
-            Open externally
-          </button>
+          <OpenExternally id={detail.id} primary />
         </div>
       )}
     </div>

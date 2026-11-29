@@ -5,6 +5,8 @@ import { invoke } from "../bridge.js";
 import { codecName } from "../deriveReason.js";
 import { dragOneAsset } from "../dnd.js";
 import { counted } from "../format.js";
+import { useRemote } from "../library/remote.js";
+import { OpenExternally } from "../OpenExternally.js";
 import { KindGlyph, Placeholder } from "../Placeholder.js";
 import { useRedrawn } from "../redrawn.js";
 import { fallbackToGrid, gridSrc, previewSrc, showLoaded } from "../thumbnail.js";
@@ -619,6 +621,9 @@ function Player({
   readonly fit: boolean;
   readonly onFit: (on: boolean) => void;
 }): React.JSX.Element {
+  // A subtitle from this machine cannot be added to a library on another one
+  // yet (ADR-0074 §3.4); the tracks it has still play.
+  const remote = useRemote();
   const [element, setElement] = useState<HTMLVideoElement | HTMLAudioElement | null>(null);
   const [problem, setProblem] = useState<{ line: string; said: string } | undefined>();
   /** The sound plays and the picture does not: see {@link Player}'s `measured`. */
@@ -858,7 +863,7 @@ function Player({
         probedMs={detail.durationMs}
         fps={frameRate(detail.props["video.fps"])}
         subtitles={tracks}
-        onAddSubtitle={addSubtitle}
+        {...(remote ? {} : { onAddSubtitle: addSubtitle })}
       />
       {fitControl}
     </div>
@@ -989,12 +994,7 @@ function Specimen({ detail }: { readonly detail: WireAssetDetail }): React.JSX.E
       <p className="preview-specimen-name">
         {style === undefined ? family : `${family} · ${style}`}
       </p>
-      <button
-        type="button"
-        onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
-      >
-        Open externally
-      </button>
+      <OpenExternally id={detail.id} />
     </div>
   );
 }
@@ -1022,13 +1022,7 @@ function Fallback({ detail }: { readonly detail: WireAssetDetail }): React.JSX.E
         />
       </div>
       <p>Roost cannot show a {detail.ext === "" ? "file of this kind" : detail.ext} yet.</p>
-      <button
-        type="button"
-        data-variant="primary"
-        onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
-      >
-        Open externally
-      </button>
+      <OpenExternally id={detail.id} primary />
     </div>
   );
 }

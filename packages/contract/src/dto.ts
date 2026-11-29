@@ -195,6 +195,12 @@ export interface LibrarySummary {
   readonly journal: WireJournalNotice;
   /** Whether the library asks for a password before it opens (ADR-0071). */
   readonly hasPassword: boolean;
+  /**
+   * The machine it is open on, `192.168.1.20:7387`, when that is not this one
+   * (ADR-0074). Absent for a library here. Set by main, never by an engine:
+   * `root` is then the server's own path, which means nothing on this machine.
+   */
+  readonly remote?: string;
 }
 
 /**
@@ -213,6 +219,12 @@ export interface WireRecentLibrary {
   readonly openedAt: number;
   readonly pinned: boolean;
   readonly available: boolean;
+  /**
+   * The machine a library on another one is shared from, `192.168.1.20:7387`
+   * (ADR-0074 §3.2). `root` is then an address and not a folder: it is what
+   * `library:open` takes to open it again, and nothing to show.
+   */
+  readonly remote?: string;
 }
 
 /**
@@ -1502,6 +1514,15 @@ export interface WireRemoteStatus {
   /** Why it is ticked and not listening, said for a person. */
   readonly problem: string | null;
   readonly devices: readonly WireRemoteDevice[];
+}
+
+/**
+ * A Roost found at an address somebody typed, sharing a library this window
+ * can open (ADR-0074 §3.2). It is in the recent list from then on, as `root`.
+ */
+export interface WireRemoteFound {
+  readonly root: string;
+  readonly name: string;
 }
 
 /** A phone paired with this library on this machine. */

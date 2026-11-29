@@ -1,13 +1,19 @@
 import type { EventType, RequestType } from "@roost/contract";
 
 /**
- * The requests a phone may send (ADR-0072 §3.6).
+ * The requests a paired device may send: a phone, or a window on another
+ * machine (ADR-0072 §3.6, widened by ADR-0074 §3.3).
  *
  * A list of what is allowed rather than of what is not, so that a request
  * added to the contract later is refused here until somebody decides it means
  * something away from the machine. Everything not on it either needs this
  * machine's filesystem or desktop — a path, a dialog, the clipboard, *Open
- * externally* — or is the library's own command, or is the desktop's view menu.
+ * externally* — or is kept for the owner at this machine: the password, the
+ * library's name and folder, who may connect, installing, a transfer.
+ *
+ * **One list for every device.** A device says what it is, so a list per kind
+ * would rest on the device's own word; a phone simply does not send what it has
+ * no screen for.
  *
  * Deleting for good is on it, at the owner's choice. The server cannot see a
  * confirmation, so `REMOTE.md` requires the client to ask what the window asks
@@ -59,6 +65,20 @@ export const REMOTE_REQUESTS: ReadonlySet<RequestType> = new Set<RequestType>([
   "assets:trash",
   "assets:restore",
   "assets:deleteInFolder",
+  // ADR-0074 §3.3: what a window elsewhere needs to behave as one here does.
+  // Every one of them is the engine's work and carries no path.
+  "settings:write",
+  "asset:saveText",
+  "asset:create",
+  "asset:poster",
+  "asset:subtitleDelete",
+  "asset:thumbnailRefresh",
+  "asset:thumbnailClear",
+  "derive:failures",
+  "derive:retry",
+  "derive:retryAsset",
+  "library:reclaimable",
+  "library:reclaim",
   // Deleting for good.
   "assets:remove",
   "assets:emptyTrash",

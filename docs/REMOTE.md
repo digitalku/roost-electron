@@ -1,10 +1,12 @@
 # Roost Remote — the protocol a phone speaks
 
-**API version 1 · Document revision 1.1 · Status: DRAFT**
+**API version 1 · Document revision 1.2 · Status: DRAFT**
 
 **Normative for a client.** This is what an application on another device, the Android client
 first, writes against to open a library that a Roost window is sharing on the local network
-(ADR-0072). That client is **Roost Remote**, in its own repository, `../roost-remote-android`. It is to that client what `FORMAT.md` is to a library: requirements are numbered
+(ADR-0072). That client is **Roost Remote**, in its own repository, `../roost-remote-android`, and
+since revision 1.2 a **Roost window on another machine** is a second one (ADR-0074), whose side of
+it is `RemoteClient` in `@roost/server`. It is to a client what `FORMAT.md` is to a library: requirements are numbered
 `RR-n` and use **MUST**, **SHOULD** and **MAY** in the usual sense, and text outside a numbered
 requirement explains and binds nothing.
 
@@ -81,19 +83,22 @@ would send it, and answers with an `Outcome`:
 { "ok": false, "problem": { "code": "unknown_asset", "message": "…", "detail": {} } }
 ```
 
-The body is checked as a window's is. **A field the contract requires MUST be sent, `null`
+The body is checked as a window's is, and may be as large as 16 MiB, which `asset:saveText`'s
+2 MiB of text needs once JSON has escaped it. **A field the contract requires MUST be sent, `null`
 included**: `assets:page` takes `"after": null` and `"sort": null` for the first page of the
 library's own order, and leaving either out is `400 invalid_request`. A problem the engine raised
 comes back with HTTP 200 and `ok: false`, as it does in the window, and `problem.code` is the stable
 code a client branches on.
 
-**RR-9.** Only these requests are answered away from the machine (ADR-0072 §3.6). Any other is
-`403 not_allowed_remotely`.
+**RR-9.** Only these requests are answered away from the machine (ADR-0072 §3.6, widened in
+revision 1.2 by ADR-0074 §3.3). Any other is `403 not_allowed_remotely`. The list is one for every
+paired device: a phone need not send what it has no screen for.
 
 | | |
 |---|---|
 | Reading | `library:current`, `library:stats`, `library:sidebar`, `assets:page`, `assets:count`, `query:check`, `query:split`, `query:join`, `query:subfolders`, `facets:vocabulary`, `settings:read`, `asset:detail`, `asset:summary`, `asset:readText`, `folder:covers`, `folder:find`, `folder:deletePreview`, `assets:deleteInFolderPreview`, `tags:list`, `derive:status`, `derive:onScreen` |
 | Writing | `asset:rate`, `asset:note`, `asset:source`, `asset:rename`, `asset:tagAdd`, `asset:tagRemove`, `asset:folderAdd`, `asset:folderRemove`, `folder:create`, `folder:rename`, `folder:move`, `tag:create`, `tag:rename`, `tag:group`, `tagGroup:create`, `tagGroup:rename`, `comment:add`, `comment:set`, `comment:remove`, `assets:trash`, `assets:restore`, `assets:deleteInFolder` |
+| Writing, from revision 1.2 | `settings:write` (the view, written to the library's `settings.json`), `asset:saveText`, `asset:create`, `asset:poster`, `asset:subtitleDelete`, `asset:thumbnailRefresh`, `asset:thumbnailClear`, `derive:failures`, `derive:retry`, `derive:retryAsset`, `library:reclaimable`, `library:reclaim` |
 | Deleting for good | `assets:remove`, `assets:emptyTrash`, `folder:delete`, `tag:delete`, `tagGroup:delete` |
 
 Every write is journalled by the engine exactly as the window's is, and a window holding the library
@@ -120,11 +125,17 @@ are sent:
 | `library:changed` | Something a listing cannot see changed. Re-read what is on screen |
 | `assets:derived` | These assets have new pictures. Load their thumbnails again (their address changed) |
 | `library:renamed` | The library has a new name |
-| `library:lost` | The window closed the library. Sharing stops with it |
+| `library:lost` | The library stopped being shared: the window closed it or opened another, the box was unticked, Roost quit, or its folder moved. The stream ends after it |
 
 A comment line, `: ping`, arrives every 25 seconds so that the connection stays open. A client
 SHOULD reconnect after a dropped stream, and MUST re-read what it shows after reconnecting, because
-events sent while it was away are not repeated.
+events sent while it was away are not repeated. A stream that ends **without** `library:lost` is a
+network that dropped, and is worth reconnecting to; one that ends after it is a library that is
+not shared any more. Before revision 1.2 a server said `library:lost` only for a folder that moved,
+and closing the library ended the stream with nothing said.
+
+A client SHOULD open the stream before it asks for what it shows, and RR-11's thumbnails above
+all: a picture drawn before the stream is open is announced to nobody.
 
 ## 5. Bytes
 

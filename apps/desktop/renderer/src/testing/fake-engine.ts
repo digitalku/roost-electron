@@ -793,6 +793,10 @@ export class FakeEngine {
         this.#devices = this.#devices.filter((device) => device.id !== request.device);
         return ok(this.#remoteStatus());
 
+      // Main's (ADR-0074 §3.2). The fake has no other machine to find.
+      case "remote:find":
+        return problem("remote_unreachable", `${request.address} cannot be reached`, {});
+
       case "library:setPassword": {
         const open = this.#open;
         const library = open === undefined ? undefined : this.#libraries.get(open.root);

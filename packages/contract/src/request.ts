@@ -41,6 +41,7 @@ import type {
   WireReceived,
   WireRecentLibrary,
   WireReclaimable,
+  WireRemoteFound,
   WireRemoteStatus,
   WireRemoval,
   WireSelectionSummary,
@@ -154,6 +155,13 @@ export type Request =
   | { readonly type: "remote:status" }
   | { readonly type: "remote:share"; readonly on: boolean }
   | { readonly type: "remote:revoke"; readonly device: string }
+  /**
+   * Looks for a Roost sharing a library at an address somebody typed
+   * (ADR-0074 §3.2), and puts what it finds in the recent list. Answered by
+   * main. Opening it is then `library:open` with the `root` it answers, which
+   * asks for the password as a library here does.
+   */
+  | { readonly type: "remote:find"; readonly address: string }
   /**
    * End the application (ADR-0028).
    *
@@ -994,6 +1002,7 @@ export interface Responses {
   "remote:status": WireRemoteStatus;
   "remote:share": WireRemoteStatus;
   "remote:revoke": WireRemoteStatus;
+  "remote:find": WireRemoteFound;
   "app:quit": null;
   "app:about": WireAbout;
   "library:stats": LibraryStats;
@@ -1204,6 +1213,12 @@ export const REQUEST_VALIDATORS: {
     const device = readNonEmpty(source, "device");
     if (!device.ok) return device;
     return ok({ type: "remote:revoke", device: device.value });
+  },
+
+  "remote:find": (source) => {
+    const address = readNonEmpty(source, "address");
+    if (!address.ok) return address;
+    return ok({ type: "remote:find", address: address.value });
   },
 
   "app:quit": () => ok({ type: "app:quit" }),

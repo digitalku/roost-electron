@@ -1,10 +1,11 @@
 import { rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type {
   Event,
   ImportSubject,
+  Outcome,
   Request,
   RequestType,
   Take,
@@ -17,11 +18,13 @@ import type {
   WireSettings,
   WireThumbnailChosen,
 } from "@roost/contract";
-import { checkRequest } from "@roost/contract";
+import { checkRequest, type WireRecentLibrary } from "@roost/contract";
 import {
+  type AssetId,
   type ClosableSink,
   fileSink,
   filterSink,
+  type HandoffKind,
   isAssetId,
   isLogLevel,
   type LogLevel,
@@ -32,8 +35,15 @@ import {
   stderrSink,
   teeSink,
 } from "@roost/core";
-import { extensionsOfKind, SUBTITLE_EXTENSIONS } from "@roost/media/serving";
-import { DEFAULT_REMOTE_PORT, LibrarySharing, type SharedLibrary } from "@roost/server";
+import { extensionsOfKind, formatFromExtension, SUBTITLE_EXTENSIONS } from "@roost/media/serving";
+import {
+  DEFAULT_REMOTE_PORT,
+  isRemoteKey,
+  LibrarySharing,
+  RemoteLibraries,
+  type SharedLibrary,
+  type TokenSeal,
+} from "@roost/server";
 import {
   app,
   BrowserWindow,
@@ -42,13 +52,15 @@ import {
   ipcMain,
   nativeImage,
   protocol,
+  safeStorage,
   shell,
   type WebContents,
 } from "electron";
-import { AssetServer } from "./assets.js";
+import { AssetServer, DRAG_THUMBNAIL_SOURCE } from "./assets.js";
 import { isHttpUrl, pastedName, pathsFromUriList } from "./clipboard.js";
 import { Engine, EngineGoneError, EngineProblem } from "./engine.js";
 import { isolateFontCache } from "./fonts.js";
+import { KEPT_HERE, RemoteWindow } from "./remote.js";
 import { ROOST_SCHEME, ROOST_SCHEME_PRIVILEGES } from "./security.js";
 import { createWindow, installApplicationMenu } from "./window.js";
 
@@ -102,6 +114,38 @@ const assets = new AssetServer();
  * that never ticks it opens no socket (invariant 7).
  */
 let sharing: LibrarySharing | undefined;
+
+/** This build, as `hello` says it and as another machine's must match (ADR-0074 §3.7). */
+const BUILD = app.isPackaged ? app.getVersion() : "unpackaged";
+
+/**
+ * A device token sealed by the desktop's keyring (ADR-0074 §3.2), and not kept
+ * at all where Electron has only its plain-text fallback, which on Linux is
+ * what it uses when there is no Secret Service or KWallet to ask.
+ */
+const tokenSeal: TokenSeal = {
+  seal: (token) => (keyringUsable() ? safeStorage.encryptString(token).toString("hex") : null),
+  open: (sealed) => {
+    try {
+      return keyringUsable() ? safeStorage.decryptString(Buffer.from(sealed, "hex")) : null;
+    } catch {
+      return null;
+    }
+  },
+};
+
+function keyringUsable(): boolean {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  return process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text";
+}
+
+/** The library open on another machine, when one is (ADR-0074). */
+const remoteWindow = new RemoteWindow({
+  build: BUILD,
+  device: hostname(),
+  libraries: new RemoteLibraries(stateDir(), tokenSeal),
+  broadcast: (event) => broadcast(event),
+});
 protocol.registerSchemesAsPrivileged([
   { scheme: ROOST_SCHEME, privileges: { ...ROOST_SCHEME_PRIVILEGES } },
 ]);
@@ -152,7 +196,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   sharing = new LibrarySharing(
     {
-      build: app.isPackaged ? app.getVersion() : "unpackaged",
+      build: BUILD,
       // The phone's requests take the window's path to the engine, after the
       // same `checkRequest` and an allowlist of their own (ADR-0072 §3.6).
       answer: async (request) => {
@@ -195,7 +239,9 @@ if (!app.requestSingleInstanceLock()) {
     // Chromium's, which is the only part of cold start this can influence
     // (ADR-0006).
     engine.start();
-    protocol.handle(ROOST_SCHEME, (request) => assets.handle(request));
+    protocol.handle(ROOST_SCHEME, (request) =>
+      remoteWindow.isOpen ? remoteWindow.bytes(request) : assets.handle(request),
+    );
     ipcMain.handle(REQUEST_CHANNEL, (source, payload: unknown) =>
       route(engine, payload, source.sender),
     );
@@ -231,7 +277,7 @@ if (!app.requestSingleInstanceLock()) {
       event.preventDefault();
       // The phones first: a request arriving while the engine stops would be
       // answered with the engine gone.
-      void (sharing?.stop() ?? Promise.resolve())
+      void Promise.all([sharing?.stop(), remoteWindow.dispose()])
         .catch(() => undefined)
         .then(() => engine.stop())
         .finally(() => {
@@ -283,6 +329,8 @@ async function route(engine: Engine, payload: unknown, sender: WebContents): Pro
   // debugging this path wants. The payload is not logged: it holds paths.
   log.debug("request", { type: request.type });
   try {
+    const elsewhere = await routeRemote(engine, request, sender);
+    if (elsewhere !== undefined) return elsewhere;
     if (ANSWERED_HERE.has(request.type)) {
       return { ok: true, value: await answerHere(engine, request, sender) };
     }
@@ -301,6 +349,119 @@ async function route(engine: Engine, payload: unknown, sender: WebContents): Pro
     log.error("request failed in main", { request: request.type });
     return { ok: false, problem: { code: "remote", message: "request failed", detail: {} } };
   }
+}
+
+/**
+ * A library on another machine (ADR-0074 §3.1): opening one, the recent list
+ * that holds them, and every request while one is open. `undefined` hands the
+ * request on to this machine's own route.
+ */
+async function routeRemote(
+  engine: Engine,
+  request: Request,
+  sender: WebContents,
+): Promise<Outcome<unknown> | undefined> {
+  if (request.type === "remote:find") return remoteWindow.find(request.address);
+  if (request.type === "library:open" && isRemoteKey(request.path)) {
+    // One library at a time (ADR-0020): this machine's goes first.
+    await engine.request({ type: "library:close" }).catch(() => null);
+    assets.detach();
+    void sharing?.follow(undefined);
+    return remoteWindow.open(request.path, request.password);
+  }
+  if (
+    request.type === "recent:list" ||
+    request.type === "recent:forget" ||
+    request.type === "recent:pin"
+  ) {
+    return { ok: true, value: await recentEverywhere(engine, request) };
+  }
+  if (!remoteWindow.isOpen) return undefined;
+
+  if (request.type === "library:close") {
+    remoteWindow.close();
+    return { ok: true, value: null };
+  }
+  if (request.type === "library:open" || request.type === "library:create") {
+    remoteWindow.close();
+    return undefined;
+  }
+  if (KEPT_HERE.has(request.type)) return undefined;
+  const refused = remoteWindow.refusal(request.type);
+  if (refused !== undefined) return { ok: false, problem: refused };
+
+  // What hands a file to the desktop downloads it first (ADR-0074 §3.5).
+  const source = remoteSource();
+  if (request.type === "handoff:cost") return { ok: true, value: "copies" };
+  if (request.type === "asset:copyFiles")
+    return { ok: true, value: await copyFiles(source, request.ids) };
+  if (request.type === "asset:copyImage")
+    return { ok: true, value: await copyImage(source, request.id) };
+  if (request.type === "asset:dragOut") {
+    return { ok: true, value: await dragOut(source, request.ids, sender) };
+  }
+  if (request.type === "assets:export") {
+    const ids = request.ids.filter(isAssetId);
+    return { ok: true, value: await remoteWindow.exportTo(ids, request.destination) };
+  }
+  return remoteWindow.request(request);
+}
+
+/** The recent list, this machine's libraries and other machines' in one order. */
+async function recentEverywhere(engine: Engine, request: Request): Promise<WireRecentLibrary[]> {
+  const libraries = remoteWindow.libraries;
+  let local: unknown;
+  if (
+    (request.type === "recent:forget" || request.type === "recent:pin") &&
+    isRemoteKey(request.root)
+  ) {
+    if (request.type === "recent:forget") await libraries.forget(request.root);
+    else await libraries.pin(request.root, request.pinned);
+    local = await engine.request({ type: "recent:list" });
+  } else {
+    local = await engine.request(request);
+  }
+  return remoteWindow.recent(Array.isArray(local) ? (local as WireRecentLibrary[]) : []);
+}
+
+/**
+ * Where a handed-out file comes from: this machine's library, or a download
+ * from the other one. The gestures are the same either way.
+ */
+interface HandOutSource {
+  handOut(ids: readonly AssetId[], kind: HandoffKind): Promise<string[]>;
+  dragPicture(id: AssetId): Promise<Buffer | undefined>;
+  still(id: AssetId): Promise<Buffer | undefined>;
+}
+
+function localSource(engine: Engine): HandOutSource {
+  return {
+    handOut: async (ids, kind) => assets.handOut(ids, await handOutByName(engine), kind),
+    dragPicture: (id) => assets.dragPicture(id),
+    still: (id) => assets.still(id),
+  };
+}
+
+function remoteSource(): HandOutSource {
+  return {
+    handOut: async (ids, kind) => {
+      const settings = await remoteWindow.request({ type: "settings:read" });
+      const byName = settings.ok ? (settings.value as WireSettings).handOutByName : true;
+      return remoteWindow.handOut(ids, byName, kind);
+    },
+    dragPicture: async (id) =>
+      assets.dragPictureOf(await remoteWindow.thumbnail(id, DRAG_THUMBNAIL_SOURCE)),
+    still: async (id) => {
+      try {
+        const { renderStill } = await import("@roost/media");
+        return await remoteWindow.withFile(id, (path, ext) =>
+          renderStill(path, formatFromExtension(ext)),
+        );
+      } catch {
+        return undefined;
+      }
+    },
+  };
 }
 
 /**
@@ -457,9 +618,9 @@ async function answerHere(
   if (request.type === "asset:openExternally") return openExternally(request.id);
   if (request.type === "asset:reveal") return reveal(request.id);
   if (request.type === "asset:copyPath") return copyPaths(request.ids);
-  if (request.type === "asset:copyFiles") return copyFiles(engine, request.ids);
-  if (request.type === "asset:copyImage") return copyImage(request.id);
-  if (request.type === "asset:dragOut") return dragOut(engine, request.ids, sender);
+  if (request.type === "asset:copyFiles") return copyFiles(localSource(engine), request.ids);
+  if (request.type === "asset:copyImage") return copyImage(localSource(engine), request.id);
+  if (request.type === "asset:dragOut") return dragOut(localSource(engine), request.ids, sender);
   if (request.type === "handoff:cost") return assets.handoffCost();
   if (request.type === "clipboard:paste") return paste(engine, request.take, request.folder);
   if (request.type === "asset:thumbnail") return chooseThumbnail(engine, request.ids, request.from);
@@ -732,9 +893,9 @@ async function copyPaths(idList: readonly string[]): Promise<boolean> {
  *
  * Named copies or the library's own files, as the library says (ADR-0034 §8).
  */
-async function copyFiles(engine: Engine, idList: readonly string[]): Promise<number> {
+async function copyFiles(source: HandOutSource, idList: readonly string[]): Promise<number> {
   const ids = idList.filter(isAssetId);
-  const files = await assets.handOut(ids, await handOutByName(engine), "clipboard");
+  const files = await source.handOut(ids, "clipboard");
   if (files.length === 0) return 0;
 
   const uris = files.map((file) => pathToFileURL(file).href);
@@ -765,9 +926,9 @@ async function copyFiles(engine: Engine, idList: readonly string[]): Promise<num
  * Either way it replaces whatever was on the clipboard, file list included:
  * the clipboard holds one custom format at a time (ADR-0034 §3.4).
  */
-async function copyImage(id: string): Promise<boolean> {
+async function copyImage(source: HandOutSource, id: string): Promise<boolean> {
   if (!isAssetId(id)) return false;
-  const png = await assets.still(id);
+  const png = await source.still(id);
   if (png === undefined) return false;
   if (process.platform === "linux") clipboard.writeBuffer("image/png", png);
   else clipboard.writeImage(nativeImage.createFromBuffer(png));
@@ -794,14 +955,14 @@ async function copyImage(id: string): Promise<boolean> {
  * reading these paths back, which are copies and name nothing in the library.
  */
 async function dragOut(
-  engine: Engine,
+  source: HandOutSource,
   idList: readonly string[],
   sender: WebContents,
 ): Promise<number> {
   const ids = idList.filter(isAssetId);
   const [files, picture] = await Promise.all([
-    handOutByName(engine).then((byName) => assets.handOut(ids, byName, "drag")),
-    ids[0] === undefined ? undefined : assets.dragPicture(ids[0]),
+    source.handOut(ids, "drag"),
+    ids[0] === undefined ? undefined : source.dragPicture(ids[0]),
   ]);
   const [first] = files;
   if (first === undefined) return 0;

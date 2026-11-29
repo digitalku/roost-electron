@@ -105,7 +105,15 @@ export function freePort() {
  * Pass `open: false` for a check whose subject is the window before any library
  * is in it.
  */
-export async function launch({ library, args = [], env = {}, open = library !== undefined } = {}) {
+export async function launch({
+  library,
+  args = [],
+  env = {},
+  open = library !== undefined,
+  // A second window at once needs a profile of its own, or the single-instance
+  // lock hands it to the first (ADR-0074's check).
+  profile = PROFILE,
+} = {}) {
   const binary = electronBinary();
   const port = await freePort();
   // Before the process, so a caller measuring cold start counts Chromium's own
@@ -124,7 +132,7 @@ export async function launch({ library, args = [], env = {}, open = library !== 
       // the same script passed and failed on nothing but whether the
       // application happened to be running. Fixed rather than per-run, so a
       // cold-start measurement still starts from a warm code cache.
-      `--user-data-dir=${PROFILE}`,
+      `--user-data-dir=${profile}`,
       // Without it the window is blurry on a HiDPI Wayland session and
       // fractional scaling is wrong, which reads as a rendering bug and is not
       // one (`TODO.md` §2).

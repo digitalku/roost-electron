@@ -2,6 +2,7 @@ import type { WireAssetDetail, WireText } from "@roost/contract";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "../bridge.js";
+import { OpenExternally } from "../OpenExternally.js";
 import { followableLink, renderMarkdown } from "./markdown.js";
 import { SourceEditor } from "./SourceEditor.js";
 
@@ -246,13 +247,7 @@ export function TextView({
             ? `This ${detail.ext} holds something other than text.`
             : "The file is missing from the library."}
         </p>
-        <button
-          type="button"
-          data-variant="primary"
-          onClick={() => void invoke({ type: "asset:openExternally", id: detail.id })}
-        >
-          Open externally
-        </button>
+        <OpenExternally id={detail.id} primary />
       </div>
     );
   }

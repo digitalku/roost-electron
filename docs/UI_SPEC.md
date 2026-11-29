@@ -1275,6 +1275,35 @@ just now*, and **Unpair**. *None yet.* when there are none. The dialog reads its
 seconds while it is open, so a phone that pairs while the owner watches appears without the dialog
 being closed.
 
+### 3.18 A library on another machine
+
+The picker's third button, **Connect to a Roost on this network…**, opens a form under the three
+(ADR-0074 §3.2): one field, *Address*, with `192.168.1.20:7387` as its placeholder, and a muted line
+saying where the address comes from (the other machine's *Share on this network…*) and that both
+machines need the same version. **Connect** looks for it. What it finds joins the recent list, and is
+opened at once, so the password is asked for by §3.16's prompt, *rumah has a password*, as for a
+library here. A problem is said under the form with its code: not found, not on a local network, a
+different build, nothing shared there now.
+
+In the recent list it is a row like any other, with **On 192.168.1.20:7387** where a path would be.
+
+Open, it says so in two places. The sidebar's head reads **rumah** *on 192.168.1.20:7387*, muted
+after the name, and the status bar's last item reads *On 192.168.1.20:7387*, where a library here
+shows its path. While the connection is down it reads *Reconnecting to 192.168.1.20:7387…* in the
+warning colour, and nothing else changes: the grid stays, and a request made meanwhile is a problem
+in the status bar.
+
+**What needs a file on the wrong machine is absent rather than disabled**: Rename library, the
+password items and Share on this network in the `☰`; the three imports in *Add*; Open externally,
+Show in file manager, Set thumbnail from clipboard and from file, Copy path, Paste and Move or Copy
+to library in the asset menu; Open externally wherever the pane, the inspector and a file's problem
+card offer it; Add subtitle in the player; and Install it on a missing decoder, whose command stays,
+to be run on that machine. Copy file, Copy image, a drag and Export… stay, and download first.
+
+When the other machine closes the library, stops sharing it, quits or unpairs this one, the window
+returns to the picker with a notice, *rumah on 192.168.1.20:7387 is no longer open to this machine…*,
+and **Open rumah again**.
+
 ## 4. Navigation
 
 ### 4.1 What the sidebar contains
