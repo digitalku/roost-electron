@@ -113,8 +113,11 @@ export async function launch({
   // A second window at once needs a profile of its own, or the single-instance
   // lock hands it to the first (ADR-0074's check).
   profile = PROFILE,
+  // What to start instead of this checkout's Electron and main, for a build
+  // such as the Flatpak: `["flatpak", "run", "com.digitalku.roost"]`.
+  command,
 } = {}) {
-  const binary = electronBinary();
+  const [binary, ...entry] = command ?? [electronBinary(), "apps/desktop/main/dist/main.js"];
   const port = await freePort();
   // Before the process, so a caller measuring cold start counts Chromium's own
   // start-up as the application's — because it is.
@@ -122,7 +125,7 @@ export async function launch({
   const child = spawn(
     binary,
     [
-      "apps/desktop/main/dist/main.js",
+      ...entry,
       `--remote-debugging-port=${port}`,
       // A profile of the checks' own, because `requestSingleInstanceLock` is
       // scoped to it: on the default profile a Roost already open on the
