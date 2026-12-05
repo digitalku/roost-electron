@@ -162,6 +162,20 @@ Two things that are no longer blocked, but are still easy to get wrong:
 
 ## 3. To build — the working list
 
+### Rust and GTK4 (ADR-0076) — accepted 2026-12-05
+
+New features in the Electron build are frozen; fixes still land. Everything below waits on the
+first item.
+
+- [ ] 🔴 **The spike** (ADR-0076 §4.1), on a branch, about two weeks: a format 2 library opened, a
+  `GtkGridView` over a million assets with pictures from `thumbs/roost.db`, one justified or
+  masonry layout as a custom widget, one video through GStreamer. Measured against `CONCEPT.md`
+  §7 and `BENCHMARKS.md`; the numbers go into ADR-0076 whichever way they fall.
+- [ ] If it passes: tag `electron-final`, push it to `roost-electron`, remove the Electron code
+  from `main`, rewrite `CLAUDE.md`, `ARCHITECTURE.md` and `SETUP.md` for the workspace of §3.2.
+- [ ] Then the engine and the CLI to `conformance/` (§4.2), and the window to parity (§4.3), each
+  restated ADR of §3.5 written when its work is reached.
+
 Ordered by milestone. Items here are additional detail to `ROADMAP.md`, not a second copy of it.
 
 ### What an import found already here (ADR-0075) — accepted and built 2026-12-02
