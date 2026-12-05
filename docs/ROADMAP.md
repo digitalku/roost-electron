@@ -459,6 +459,13 @@ support · library merge · on-image annotation.
 
 ## Decision status
 
+**ADR-0076 — Rust and GTK4 as the application shell** was **proposed** on 2026-12-05 and is
+**open**. It would replace Electron, TypeScript and React with Rust and GTK4/libadwaita in this
+repository, keep the format, `REMOTE.md` and `conformance/` unchanged, keep Windows possible
+without choosing its toolkit, and move the Electron build to `roost-electron`. Nothing is removed
+before a spike of about two weeks meets `CONCEPT.md` §7. Four questions wait for the user (§8);
+until they are answered, work here continues on the Electron build.
+
 **ADR-0075 — showing what an import found already here** was proposed and **accepted** on
 2026-12-02, every part as recommended, and built the same day. The duplicates dialog's *Show them*
 opens `is:found`, a flag over a set the engine holds for its session; each name selects its asset;
