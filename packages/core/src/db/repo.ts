@@ -570,6 +570,13 @@ export class Repo {
 
   constructor(db: Database) {
     this.#db = db;
+    // What `is:found` reads (ADR-0075 §3.1): made by every connection, so a
+    // compiled query naming it prepares anywhere, and empty until the engine
+    // fills it. `temp`, so it is never in `index.db` and invariant 1 has
+    // nothing to rebuild; it ends with the connection.
+    db.exec(
+      "CREATE TEMP TABLE IF NOT EXISTS found_assets (asset_id TEXT PRIMARY KEY) WITHOUT ROWID",
+    );
   }
 
   /**
@@ -2111,6 +2118,50 @@ export class Repo {
           AND asset_id IN (SELECT id FROM assets
                             WHERE lower(ext) IN (SELECT value FROM json_each(?)))`,
     ).run(kind, reason, JSON.stringify(exts)).changes;
+  }
+
+  /**
+   * Replaces the set `is:found` matches with `ids`: the assets the last import
+   * run found already here (ADR-0075 §3.1).
+   *
+   * The session's, never the library's. Nothing journals it and nothing in
+   * `index.db` holds it, so a rebuild neither keeps nor needs it.
+   */
+  setFound(ids: readonly AssetId[]): void {
+    this.#db.transaction(() => {
+      this.#s("DELETE FROM temp.found_assets").run();
+      const insert = this.#s("INSERT OR IGNORE INTO temp.found_assets (asset_id) VALUES (?)");
+      for (const id of ids) insert.run(id);
+    })();
+  }
+
+  /**
+   * Every folder each of `ids` is in, by path from the root, for a card's line
+   * in the `is:found` place (ADR-0075 §3.5).
+   *
+   * One walk per asset rather than one over the set: the walk groups by
+   * folder, and here the answer is wanted per asset. The window asks for the
+   * cards on screen, so `ids` is a page at most. An id with no row, or in no
+   * folder, answers an empty list.
+   */
+  whereabouts(ids: readonly AssetId[]): Map<AssetId, string[]> {
+    const walk = this.#s(
+      pathsFrom(
+        `SELECT f.id, f.parent_id, f.name, 0, 1
+           FROM asset_folders af JOIN folders f ON f.id = af.folder_id
+          WHERE af.asset_id = ?`,
+      ),
+    );
+    const answer = new Map<AssetId, string[]>();
+    for (const id of ids) {
+      if (answer.has(id)) continue;
+      const rows = walk.all(id) as FolderRollup[];
+      answer.set(
+        id,
+        rows.map((row) => row.path),
+      );
+    }
+    return answer;
   }
 
   /**

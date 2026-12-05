@@ -1,6 +1,7 @@
 import type {
   ImportProgress,
   Take,
+  WireDuplicate,
   WireEagleReport,
   WireFiled,
   WireImportReport,
@@ -44,8 +45,11 @@ export type ImportOutcome =
  */
 export interface DuplicateQuestion {
   readonly total: number;
-  /** The first few by name. The rest are counted, never listed. */
-  readonly names: readonly string[];
+  /**
+   * The first few, each a name and the asset it matched (ADR-0075 §3.2). The
+   * rest are counted, never listed; `is:found` shows them all.
+   */
+  readonly preview: readonly WireDuplicate[];
   /**
    * Whether they came from directories brought across as folders, and so each
    * has a folder of its own to go to (ADR-0058 §3.4).
@@ -84,6 +88,28 @@ export interface Importing {
   readonly fileDuplicates: (folder: number | null) => Promise<WireFiled | undefined>;
   /** Answers the question by leaving them alone, which is what the run did. */
   readonly ignoreDuplicates: () => void;
+  /**
+   * Asks the last run's question again, from the status bar's *N already here*
+   * (ADR-0075 §3.4). The engine keeps the list until the next run, so the
+   * dialog's buttons still have something to act on.
+   */
+  readonly askAgain: () => void;
+  /**
+   * Takes a paste's report as the last run's (ADR-0075 §3.3): main imported it
+   * through the engine's `import:paths`, so it is a path import in every way
+   * the window can see, and says what it found the same way.
+   */
+  readonly adopt: (report: WireImportReport) => void;
+}
+
+/** The question a path import's report raises, if it raises one. */
+function questionOf(report: WireImportReport): DuplicateQuestion | undefined {
+  if (report.duplicates === 0) return undefined;
+  return {
+    total: report.duplicates,
+    preview: report.duplicatePreview,
+    placed: report.duplicatesPlaced,
+  };
 }
 
 export function useImport(onFinished: () => void, folder: number | null): Importing {
@@ -130,12 +156,8 @@ export function useImport(onFinished: () => void, folder: number | null): Import
           // Only a path import asks. An Eagle library brings its own folders,
           // and a duplicate in one is an item that found its bytes already
           // here — not a file somebody just chose (ADR-0032 §3).
-          if ("kind" in answer && answer.kind === "paths" && answer.report.duplicates > 0) {
-            setDuplicates({
-              total: answer.report.duplicates,
-              names: answer.report.duplicateNames,
-              placed: answer.report.duplicatesPlaced,
-            });
+          if ("kind" in answer && answer.kind === "paths") {
+            setDuplicates(questionOf(answer.report));
           }
           // The counts, the sidebar, and the grid are all wrong now.
           onFinished();
@@ -197,6 +219,16 @@ export function useImport(onFinished: () => void, folder: number | null): Import
 
   const ignoreDuplicates = useCallback(() => setDuplicates(undefined), []);
 
+  const askAgain = useCallback(() => {
+    if (outcome?.kind === "paths") setDuplicates(questionOf(outcome.report));
+  }, [outcome]);
+
+  const adopt = useCallback((report: WireImportReport) => {
+    setProblem(undefined);
+    setOutcome({ kind: "paths", report });
+    setDuplicates(questionOf(report));
+  }, []);
+
   const cancel = useCallback(() => {
     setStopping(true);
     void invoke({ type: "import:cancel" });
@@ -215,5 +247,7 @@ export function useImport(onFinished: () => void, folder: number | null): Import
     duplicates,
     fileDuplicates,
     ignoreDuplicates,
+    askAgain,
+    adopt,
   };
 }

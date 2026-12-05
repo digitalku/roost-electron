@@ -276,6 +276,25 @@
   display: block;
 }
 
+/* Where an asset is filed, in the `is:found` place alone (ADR-0075 §3.5): over
+   the picture's top edge, the corner the extension leaves free, and drawn with
+   or without a picture, because it is about the asset rather than the image. */
+.cell-located {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-1));
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--on-image-bg);
+  color: var(--on-image-text);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .cell-name {
   overflow: hidden;
   padding: 0 var(--space-1);
@@ -759,6 +778,11 @@
   overflow: hidden;
   color: var(--text-subtle);
   text-overflow: ellipsis;
+}
+
+/* A row's asset in the `is:found` place: its folder after the name. */
+.cell-where-asset::before {
+  content: "\00a0·\00a0";
 }
 
 .cell-name-own {

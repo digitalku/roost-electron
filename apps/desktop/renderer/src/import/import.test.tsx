@@ -3,7 +3,14 @@ import { createEvent, fireEvent, render, screen, waitFor } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App.js";
-import { droppedFile, FakeEngine, fakeAsset, fakeDetail, install } from "../testing/fake-engine.js";
+import {
+  droppedFile,
+  EMPTY_REPORT,
+  FakeEngine,
+  fakeAsset,
+  fakeDetail,
+  install,
+} from "../testing/fake-engine.js";
 
 /**
  * Import, driven through the whole window.
@@ -53,13 +60,19 @@ const WITH_DESIGN = {
     smartFolders: [],
     tags: [],
     types: [],
+    found: "is:found",
   },
 } as const;
+
+/** What a run found already here: the incoming file's name, the asset it matched. */
+const ONE_FOUND = [{ name: "one.png", id: fakeAsset(0).id }];
+const TWO_FOUND = [...ONE_FOUND, { name: "two.png", id: fakeAsset(1).id }];
 
 /** A `DataTransfer` happy-dom will carry, since it constructs none of its own. */
 function transfer(files: readonly File[]): DataTransfer {
   return {
     types: files.length === 0 ? [] : ["Files"],
+    found: "is:found",
     files: files as unknown as FileList,
   } as unknown as DataTransfer;
 }
@@ -477,7 +490,7 @@ describe("importing", () => {
   it("asks about the files that were already here, and files them when told to", async () => {
     const user = await open({
       ...WITH_DESIGN,
-      importReport: { imported: 1, duplicates: 2, duplicateNames: ["one.png", "two.png"] },
+      importReport: { imported: 1, duplicates: 2, duplicatePreview: TWO_FOUND },
       filed: { filed: 2, expired: false },
     });
     await user.click(screen.getByRole("button", { name: /Design/ }));
@@ -503,7 +516,7 @@ describe("importing", () => {
   it("writes nothing when the duplicates are ignored", async () => {
     const user = await open({
       ...WITH_DESIGN,
-      importReport: { imported: 0, duplicates: 1, duplicateNames: ["one.png"] },
+      importReport: { imported: 0, duplicates: 1, duplicatePreview: ONE_FOUND },
     });
     await user.click(screen.getByRole("button", { name: /Design/ }));
     fire("drop", [droppedFile("/photos/one.png")]);
@@ -519,7 +532,7 @@ describe("importing", () => {
   it("still says what was already here when there is no folder to offer", async () => {
     // Worth drawing with one button: a grid that did not grow looks like an
     // import that failed until something says otherwise.
-    await open({ importReport: { imported: 0, duplicates: 1, duplicateNames: ["one.png"] } });
+    await open({ importReport: { imported: 0, duplicates: 1, duplicatePreview: ONE_FOUND } });
     fire("drop", [droppedFile("/photos/one.png")]);
 
     expect(await screen.findByText("1 file was already in this library")).toBeDefined();
@@ -533,7 +546,7 @@ describe("importing", () => {
       importReport: {
         imported: 1,
         duplicates: 2,
-        duplicateNames: ["one.png", "two.png"],
+        duplicatePreview: TWO_FOUND,
         duplicatesPlaced: true,
         folders: 3,
       },
@@ -549,6 +562,92 @@ describe("importing", () => {
       }),
     );
     expect(await screen.findByText(/Added 2 assets to their folders/)).toBeDefined();
+  });
+
+  describe("leading to what was already here (ADR-0075)", () => {
+    /** Two assets the run found, one in two folders and one in none. */
+    const FOUND = {
+      importReport: { imported: 0, duplicates: 2, duplicatePreview: TWO_FOUND },
+      byQuery: { "is:found": [fakeAsset(0), fakeAsset(1)] },
+      whereabouts: { [fakeAsset(0).id]: ["Design/Icons", "Trip/Bali"] },
+    };
+
+    it("opens the place holding them, titled, with each card saying where it is", async () => {
+      const user = await open(FOUND);
+      fire("drop", [droppedFile("/photos/one.png")]);
+      await user.click(await screen.findByRole("button", { name: "Show them" }));
+
+      // The engine's query, not one the window wrote (`UI_SPEC.md` §4.1).
+      await waitFor(() =>
+        expect(engine.seen.some((r) => r.type === "assets:page" && r.query === "is:found")).toBe(
+          true,
+        ),
+      );
+      expect(screen.queryByText("2 files were already in this library")).toBeNull();
+      expect(await screen.findByText("Already in this library · 2")).toBeDefined();
+      // Once each, whatever number of folders: the asset, not its locations.
+      expect(await screen.findByText("Icons + 1 more")).toBeDefined();
+      expect(screen.getByText("No folder")).toBeDefined();
+      expect(screen.getByText("Icons + 1 more").getAttribute("title")).toBe(
+        "Design/Icons\nTrip/Bali",
+      );
+    });
+
+    it("asks where the cards are only in that place", async () => {
+      await open(FOUND);
+      fire("drop", [droppedFile("/photos/one.png")]);
+      await screen.findByText("2 files were already in this library");
+      expect(engine.whereaboutsAsked).toEqual([]);
+      expect(screen.queryByText("No folder")).toBeNull();
+    });
+
+    it("selects the asset a name was clicked for, so the inspector shows it", async () => {
+      const user = await open({ ...FOUND, details: [fakeDetail(1, { name: "two-old.png" })] });
+      fire("drop", [droppedFile("/photos/one.png")]);
+      await user.click(await screen.findByRole("button", { name: "two.png" }));
+
+      await waitFor(() => {
+        const cell = document.getElementById(`cell-${fakeAsset(1).id}`);
+        expect(cell?.getAttribute("aria-selected")).toBe("true");
+      });
+      await waitFor(() =>
+        expect(engine.seen.some((r) => r.type === "asset:detail" && r.id === fakeAsset(1).id)).toBe(
+          true,
+        ),
+      );
+    });
+
+    it("asks again from the status bar, after the dialog was put away", async () => {
+      const user = await open(FOUND);
+      fire("drop", [droppedFile("/photos/one.png")]);
+      await user.click(await screen.findByRole("button", { name: "Ignore all" }));
+      await waitFor(() =>
+        expect(screen.queryByText("2 files were already in this library")).toBeNull(),
+      );
+
+      // The rest of the line still says what the run did.
+      expect(screen.getByRole("button", { name: /0 imported/ })).toBeDefined();
+      await user.click(screen.getByRole("button", { name: "2 already here" }));
+      expect(await screen.findByText("2 files were already in this library")).toBeDefined();
+    });
+
+    it("asks the same question after a paste that met them", async () => {
+      const user = await open({
+        ...FOUND,
+        clipboard: {
+          kind: "imported",
+          report: { ...EMPTY_REPORT, scanned: 2, duplicates: 2, duplicatePreview: TWO_FOUND },
+        },
+      });
+      const cell = await screen.findByRole("option", { name: "asset-0.png" });
+      cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      await user.click(await screen.findByRole("menuitem", { name: "Paste" }));
+
+      expect(await screen.findByText("2 files were already in this library")).toBeDefined();
+      expect(screen.queryByText(/Nothing new/)).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Show them" }));
+      expect(await screen.findByText("Already in this library · 2")).toBeDefined();
+    });
   });
 
   /** Opens the Add menu and picks one of its items. */

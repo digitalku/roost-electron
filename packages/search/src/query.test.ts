@@ -150,6 +150,15 @@ describe("values", () => {
     expect(kindOf("is:filed")).toBe("unknown-flag");
   });
 
+  it("knows what the last import found already here, as a set and not a column (ADR-0075)", () => {
+    expect(term("is:found")).toEqual({ field: "flag", flag: "found" });
+    const built = buildQuery("is:found");
+    expect(built.params).toEqual([]);
+    expect(built.sql).toContain("temp.found_assets");
+    // Not a scope: the trash stays out of it, as it does of every flag but two.
+    expect(built.sql).toContain("trashed_at IS NULL");
+  });
+
   it("no longer knows version 1's flags, and says so rather than guessing", () => {
     // `is:managed`, `is:referenced` and `is:partial-hash` described a storage
     // mode and a hashing scheme that version 2 does not have (RL-19, RL-18).

@@ -101,6 +101,7 @@ const SIDEBAR: WireSidebar = {
   smartFolders: [],
   tags: [],
   types: [],
+  found: "is:found",
 };
 
 describe("the inspector", () => {

@@ -1084,6 +1084,7 @@ describe("the library view", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
       settings: {
         ...look,
@@ -1376,6 +1377,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1414,6 +1416,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1482,6 +1485,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1523,6 +1527,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1603,6 +1608,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1666,6 +1672,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1720,6 +1727,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1803,6 +1811,7 @@ describe("the navigation pane, in the window", () => {
           },
         ],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1872,6 +1881,7 @@ describe("the navigation pane, in the window", () => {
           },
         ],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -1943,6 +1953,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [{ ext: "png", count: 3 }],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2000,6 +2011,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2048,6 +2060,7 @@ describe("the navigation pane, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2095,6 +2108,7 @@ describe("Show subfolder contents, in the window (ADR-0036)", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2129,6 +2143,7 @@ describe("Show subfolder contents, in the window (ADR-0036)", () => {
         smartFolders: [],
         tags: [tag("glass", 9), tag("metal", 9), tag("wood", 9)],
         types: [],
+        found: "is:found",
       },
       vocabularies: { "": { tags: [tag("glass", 2), tag("wood", 3)], types: null } },
     });
@@ -2181,6 +2196,7 @@ describe("Show subfolder contents, in the window (ADR-0036)", () => {
           stars: null,
         })),
         types: [],
+        found: "is:found",
       },
       vocabularies: {
         "infolder:Design": {
@@ -2336,6 +2352,7 @@ describe("folders in the grid, in the window (ADR-0043)", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2382,6 +2399,7 @@ describe("folders in the grid, in the window (ADR-0043)", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2444,6 +2462,7 @@ describe("folders in the grid, in the window (ADR-0043)", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2586,6 +2605,7 @@ describe("back, forward and up, in the window (ADR-0044)", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);
@@ -2834,6 +2854,7 @@ describe("the preview, in the window", () => {
         smartFolders: [],
         tags: [],
         types: [],
+        found: "is:found",
       },
     });
     install(engine);

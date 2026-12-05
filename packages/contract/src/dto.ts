@@ -636,6 +636,12 @@ export interface WireSidebar {
   readonly tags: readonly SidebarRow[];
   /** Every extension the library holds, commonest first (ADR-0035). */
   readonly types: readonly SidebarTypeRow[];
+  /**
+   * The query for what the last import found already here (ADR-0075 §3.1):
+   * what *Show them* applies, and how the window knows it is in that place.
+   * Not drawn as a row.
+   */
+  readonly found: string;
 }
 
 /**
@@ -1138,6 +1144,23 @@ export interface WireImportFailure {
   readonly reason: string;
 }
 
+/** One file an import found already here, and the asset it matched (ADR-0075 §3.2). */
+export interface WireDuplicate {
+  /** The incoming file's own name, which the library's copy may not share. */
+  readonly name: string;
+  /** The asset already in the library. */
+  readonly id: string;
+}
+
+/**
+ * Every folder an asset is in, by path from the root: a card's line in the
+ * `is:found` place (ADR-0075 §3.5). Empty for an asset in no folder.
+ */
+export interface WireWhereabouts {
+  readonly id: string;
+  readonly paths: readonly string[];
+}
+
 /**
  * What an import did.
  *
@@ -1168,15 +1191,17 @@ export interface WireImportReport {
   /** Subtitles that found no film beside them, and are now loose in the grid. */
   readonly subtitlesUnattached: number;
   /**
-   * The first few duplicates by name, for the dialog to draw (ADR-0037 §3.1).
+   * The first few duplicates, for the dialog to draw (ADR-0037 §3.1): each the
+   * name of the file brought in and the id of the asset it matched, which a
+   * click on the name selects (ADR-0075 §3.2).
    *
    * A preview, never the whole list: re-importing a large directory is the
    * ordinary way to produce a hundred thousand duplicates, and a window cannot
    * draw that many names or usefully be sent them. `duplicates` is the total,
    * and the engine holds the rest — `import:fileDuplicates` acts on all of
-   * them without any of them crossing back.
+   * them, and `is:found` shows all of them, without any of them crossing back.
    */
-  readonly duplicateNames: readonly string[];
+  readonly duplicatePreview: readonly WireDuplicate[];
   /**
    * Whether any duplicate came from a directory brought across as a folder
    * (ADR-0058), and so has a folder of its own to be filed in — which the

@@ -123,6 +123,7 @@ describe("validating a request", () => {
       "library:sidebar",
       "assets:page",
       "assets:count",
+      "assets:whereabouts",
       "query:check",
       "query:split",
       "query:join",

@@ -166,6 +166,12 @@ export interface GridProps {
   readonly scroll?: ScrollMemory | undefined;
   /** What `scroll` is kept for: the query on screen. */
   readonly place?: string;
+  /**
+   * Every folder each asset is in, by path, for a line on its card. Only the
+   * `is:found` place passes it (ADR-0075 §3.5); an asset not in it yet draws
+   * no line until its answer arrives.
+   */
+  readonly whereabouts?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
 /**
@@ -197,6 +203,7 @@ export function Grid({
   onDragOut,
   scroll,
   place = "",
+  whereabouts,
 }: GridProps): React.JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -992,6 +999,7 @@ export function Grid({
                 width={tile.width}
                 height={tile.height}
                 selection={selection}
+                whereabouts={whereabouts?.get(asset.id)}
               />
             );
           })}
@@ -1054,6 +1062,7 @@ function ConnectedCell({
   width,
   height,
   selection,
+  whereabouts,
 }: {
   readonly asset: AssetCard;
   readonly view: GridView;
@@ -1062,6 +1071,7 @@ function ConnectedCell({
   readonly width: number;
   readonly height: number;
   readonly selection: SelectionStore;
+  readonly whereabouts: readonly string[] | undefined;
 }): React.JSX.Element {
   const subscribe = useMemo(() => selection.subscribe(asset.id), [selection, asset.id]);
   const snapshot = useCallback(() => selection.stateOf(asset.id), [selection, asset.id]);
@@ -1088,8 +1098,27 @@ function ConnectedCell({
       assetWidth={asset.width}
       assetHeight={asset.height}
       importedAt={asset.importedAt}
+      where={whereabouts === undefined ? null : placeLine(whereabouts)}
+      whereAll={whereabouts === undefined ? null : placeTitle(whereabouts)}
     />
   );
+}
+
+/**
+ * A card's line in the `is:found` place (ADR-0075 §3.5): the one folder by its
+ * own name, the first of several with how many more, or none. A string, so the
+ * cell's memo compares it for nothing.
+ */
+export function placeLine(paths: readonly string[]): string {
+  const [first, ...rest] = paths;
+  if (first === undefined) return "No folder";
+  const name = first.slice(first.lastIndexOf("/") + 1);
+  return rest.length === 0 ? name : `${name} + ${rest.length} more`;
+}
+
+/** The tooltip under {@link placeLine}: every path, one a line. */
+export function placeTitle(paths: readonly string[]): string {
+  return paths.length === 0 ? "In no folder" : paths.join("\n");
 }
 
 /**

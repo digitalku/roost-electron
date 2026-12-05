@@ -114,7 +114,17 @@ export interface Sidebar {
   /** Every extension the library holds, commonest first (ADR-0035). */
   readonly types: TypeEntry[];
   readonly smartFolders: SmartFolderEntry[];
+  /**
+   * The query for what the last import found already here (ADR-0075 §3.1),
+   * which the duplicates dialog's *Show them* opens. Not a row: the pane draws
+   * nothing for it. Here so that the window writes no RQL (`UI_SPEC.md` §4.1)
+   * and can tell when it is in that place, as it tells Recent.
+   */
+  readonly found: string;
 }
+
+/** {@link Sidebar.found}. */
+export const FOUND_QUERY = "is:found";
 
 /** One snapshot of the navigation tree. */
 export function readSidebar(library: Library): Sidebar {
@@ -151,6 +161,7 @@ export function readSidebar(library: Library): Sidebar {
     tags,
     types: repo.extCounts(),
     smartFolders: repo.smartFolders(),
+    found: FOUND_QUERY,
   };
 }
 

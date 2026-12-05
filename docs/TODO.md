@@ -31,6 +31,9 @@ versions that came with it.
 
 Still open, and none of it blocks M0:
 
+- 🟢 **ADR-0075 — showing what an import found already here — was accepted on 2026-12-02**, every
+  part as recommended, and built the same day: *Show them*, `is:found`, a name selecting its asset,
+  each card's folder, a paste's dialog, *N already here* asking again. `check-found.mjs` 11 of 11.
 - 🟢 **ADR-0073 — adding a file from a phone — was accepted on 2026-11-27**, every answer as
   recommended, and built on both sides the same day: `POST /api/1/upload`, `import:received`,
   `REMOTE.md` revision 1.1.
@@ -160,6 +163,18 @@ Two things that are no longer blocked, but are still easy to get wrong:
 ## 3. To build — the working list
 
 Ordered by milestone. Items here are additional detail to `ROADMAP.md`, not a second copy of it.
+
+### What an import found already here (ADR-0075) — accepted and built 2026-12-02
+
+- ☑ ~~**Show them, each name a link, the card's folder, a paste's dialog, *N already here* asking
+  again.**~~ `is:found` over `temp.found_assets`; `assets:whereabouts`; `query.test.ts`,
+  `organize.test.ts`, `serve.test.ts`, `import.test.tsx`, `check-found.mjs` 11 of 11.
+- 🟢 **A window on another machine draws `is:found` without the card lines**, because
+  `assets:whereabouts` is not on the remote allowlist (ADR-0075 §4). Nothing there can import from
+  paths, so the place is reached only by typing it. Add it at the next `REMOTE.md` revision if a
+  remote window ever gains an import.
+- 🟢 **A notification history**, declined for now (ADR-0075 §5): the status bar's lines go when they
+  are dismissed or the selection moves. Worth a design when a second message needs to be found again.
 
 ### A password on a library (ADR-0071, built 2026-11-26)
 

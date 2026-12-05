@@ -25,12 +25,19 @@ import type { DuplicateQuestion } from "./useImport.js";
  * §3.4). Then each one has a folder of its own, the one its directory became,
  * and that is the offer, with or without a folder on screen: the duplicates of
  * a re-imported tree belong in the tree.
+ *
+ * **And it leads to them** (ADR-0075). *Show them* opens the place holding
+ * every asset the run found, and each name opens it with that one selected, so
+ * the inspector can say which folders it is in. A name alone was no answer to
+ * *where is it*: the library may hold the file under another name, in no
+ * folder or in five.
  */
 export function DuplicatesDialog({
   question,
   folder,
   onIgnore,
   onFile,
+  onShow,
 }: {
   readonly question: DuplicateQuestion;
   /** The folder on screen, if one is. */
@@ -38,16 +45,18 @@ export function DuplicatesDialog({
   readonly onIgnore: () => void;
   /** Files them in `folder`, or each in its own folder for `null`. */
   readonly onFile: (folder: number | null) => void;
+  /** Opens the place holding them, with `id` selected if a name was clicked. */
+  readonly onShow: (id?: string) => void;
 }): React.JSX.Element {
-  const rest = question.total - question.names.length;
-  // Two files in different directories can share a name, and this is a list of
-  // files rather than of names — so the key counts the repeats rather than
-  // pretending they are the same row.
+  const rest = question.total - question.preview.length;
+  // Two files in different directories can share a name, and even an asset:
+  // this is a list of files rather than of names or ids — so the key counts
+  // the repeats rather than pretending they are the same row.
   const seen = new Map<string, number>();
-  const rows = question.names.map((name) => {
+  const rows = question.preview.map(({ name, id }) => {
     const nth = (seen.get(name) ?? 0) + 1;
     seen.set(name, nth);
-    return { key: `${nth}\u0000${name}`, name };
+    return { key: `${nth}\u0000${name}`, name, id };
   });
 
   return (
@@ -74,7 +83,16 @@ export function DuplicatesDialog({
           </p>
           <ul className="duplicate-list">
             {rows.map((row) => (
-              <li key={row.key}>{row.name}</li>
+              <li key={row.key}>
+                <button
+                  type="button"
+                  className="link duplicate-name"
+                  title="Show it in the library"
+                  onClick={() => onShow(row.id)}
+                >
+                  {row.name}
+                </button>
+              </li>
             ))}
             {rest > 0 && <li className="duplicate-rest">…and {counted(rest)} more</li>}
           </ul>
@@ -82,6 +100,9 @@ export function DuplicatesDialog({
             <Dialog.Close asChild>
               <button type="button">Ignore all</button>
             </Dialog.Close>
+            <button type="button" onClick={() => onShow()}>
+              Show them
+            </button>
             {question.placed ? (
               <button type="button" onClick={() => onFile(null)}>
                 Add to their folders

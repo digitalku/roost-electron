@@ -121,6 +121,13 @@ const DEFAULT_SETTINGS: WireSettings = {
 const VOLUME_SETTLE_MS = 400;
 
 /**
+ * How many pages the window fetches towards an asset a name in the duplicates
+ * dialog asked for (ADR-0075 §3.2): 5,000 assets. Beyond that it is left to be
+ * scrolled to, rather than paging the window there unasked.
+ */
+const MAX_PICK_PAGES = 50;
+
+/**
  * A shuffle the window has not shown: any seed is one (ADR-0039 §11), and the
  * one on screen is stepped over so that rolling never gives back the order it
  * had, which would read as a shuffle that did not happen.
@@ -745,12 +752,6 @@ function ImportStatus({ importing }: { readonly importing: Importing }): React.J
     ...(report.folders > 0
       ? [report.folders === 1 ? "1 folder made" : `${counted(report.folders)} folders made`]
       : []),
-    ...(report.duplicates > 0
-      ? // Not a failure: re-importing a folder is the ordinary case, and this
-        // build skips a file whose bytes are already here rather than making a
-        // second asset of them (ADR-0046 §5).
-        [`${counted(report.duplicates)} already here`]
-      : []),
     // What happened to the files themselves, which RL-26 requires be said:
     // a move is not undoable by looking at the library afterwards.
     ...(report.moved > 0 ? [`${counted(report.moved)} moved`] : []),
@@ -766,9 +767,27 @@ function ImportStatus({ importing }: { readonly importing: Importing }): React.J
   ];
 
   return (
-    <button type="button" className="status-job" onClick={importing.dismiss}>
-      {parts.join(" · ")}
-    </button>
+    <>
+      <button type="button" className="status-job" onClick={importing.dismiss}>
+        {parts.join(" · ")}
+      </button>
+      {report.duplicates > 0 && (
+        // Not a failure: re-importing a folder is the ordinary case, and this
+        // build skips a file whose bytes are already here rather than making a
+        // second asset of them (ADR-0046 §5). A button of its own, which asks
+        // the dialog's question again rather than putting the line away
+        // (ADR-0075 §3.4): a dialog dismissed too quickly is not the end of
+        // the answer.
+        <button
+          type="button"
+          className="status-job status-job-info"
+          title="Show what was already here"
+          onClick={importing.askAgain}
+        >
+          {counted(report.duplicates)} already here
+        </button>
+      )}
+    </>
   );
 }
 
@@ -851,6 +870,9 @@ const NOTHING_MATCHED = "Nothing matches this query.";
 // The Trash place is the one query whose empty answer is a *state* rather than
 // a failed search — "nothing matches" reads as a query that did not work.
 const EMPTY_TRASH = "The trash is empty.";
+// And so is what the last import found (ADR-0075 §3.1): empty is an answer about
+// the import, or about a library opened since, not a query that failed.
+const NOTHING_FOUND = "Nothing the last import met was already here.";
 
 /** `1,234 assets · 3 selected`, with the second half only when there is one. */
 function summaryLine(assets: number | undefined, selected: number): string {
@@ -2271,6 +2293,120 @@ function LibraryView({
   const importing = useImport(onImported, landing?.folder ?? null);
   const startImport = importing.start;
   const importRunning = importing.running;
+  const adoptImport = importing.adopt;
+  const ignoreDuplicates = importing.ignoreDuplicates;
+
+  /**
+   * The place holding what the last import found already here (ADR-0075
+   * §3.1). The engine writes its query; the window only compares the place
+   * with it, as it does for Recent, so a facet ticked over it is still it.
+   */
+  const foundQuery = sidebar?.found;
+  const inFound = foundQuery !== undefined && placeOnScreen === foundQuery;
+
+  /**
+   * The asset a name in the duplicates dialog asked for, until it arrives in
+   * the grid and is selected (ADR-0075 §3.2).
+   *
+   * `stale` is the listing that was on screen when the query was changing
+   * under it: that render still holds the previous place's rows, and its
+   * `done` would end the wait before the place had answered.
+   */
+  const [pick, setPick] = useState<
+    { readonly id: string; readonly stale: readonly AssetCard[] | undefined } | undefined
+  >();
+  const pickPages = useRef(0);
+
+  /** *Show them*, or a name in the dialog: the place, and that asset in it. */
+  const showFound = useCallback(
+    (id?: string) => {
+      if (foundQuery === undefined) return;
+      ignoreDuplicates();
+      const moving = query !== foundQuery;
+      if (moving) applyQuery(foundQuery, "control", foundQuery);
+      pickPages.current = 0;
+      setPick(id === undefined ? undefined : { id, stale: moving ? paging.assets : undefined });
+    },
+    [foundQuery, query, applyQuery, ignoreDuplicates, paging.assets],
+  );
+
+  useEffect(() => {
+    if (pick === undefined) return;
+    if (!inFound) return setPick(undefined);
+    if (pick.stale === paging.assets) return;
+    if (paging.assets.some((card) => card.id === pick.id)) {
+      // The ring follows the selection, and the grid scrolls to a ring that
+      // moved, so the asset comes into view with the inspector on it.
+      selection.click(pick.id);
+      return setPick(undefined);
+    }
+    // Paged towards, within reason: the place's order is the view menu's, and
+    // an asset beyond a few thousand is left to be scrolled to.
+    if (paging.done || pickPages.current >= MAX_PICK_PAGES) return setPick(undefined);
+    if (!paging.loading) {
+      pickPages.current += 1;
+      paging.more();
+    }
+  }, [pick, inFound, paging.assets, paging.done, paging.loading, paging.more, selection]);
+
+  /**
+   * Where each card in that place is filed, asked for as its page arrives and
+   * in no other place (ADR-0075 §3.5). Thrown away whenever the library
+   * changes, because filing one is a change and its line would be stale.
+   */
+  const [whereabouts, setWhereabouts] = useState<ReadonlyMap<string, readonly string[]>>(
+    () => new Map(),
+  );
+  const askedWhere = useRef(new Set<string>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` is the trigger
+  useEffect(() => {
+    askedWhere.current = new Set();
+    setWhereabouts(new Map());
+  }, [inFound, revision]);
+  useEffect(() => {
+    if (!inFound) return;
+    const asked = askedWhere.current;
+    const missing = paging.assets.map((card) => card.id).filter((id) => !asked.has(id));
+    if (missing.length === 0) return;
+    for (const id of missing) asked.add(id);
+    let current = true;
+    void (async () => {
+      const outcome = await invoke({ type: "assets:whereabouts", ids: missing });
+      // Not on the remote allowlist (ADR-0075 §4): a window on another
+      // machine draws the place without the lines rather than a problem.
+      if (!current || !outcome.ok || askedWhere.current !== asked) return;
+      setWhereabouts((held) => {
+        const next = new Map(held);
+        for (const one of outcome.value) next.set(one.id, one.paths);
+        return next;
+      });
+    })();
+    return () => {
+      current = false;
+      // An answer that will not be applied must be asked for again.
+      for (const id of missing) asked.delete(id);
+    };
+  }, [inFound, paging.assets]);
+
+  /**
+   * The band across the top of the grid: the place's title in `is:found`
+   * (ADR-0075 §3.5), where the search field's `is:found` is true but is not a
+   * sentence, and otherwise where a folder's subfolders begin (ADR-0059).
+   */
+  const firstFound = inFound ? paging.assets[0]?.id : undefined;
+  const band = useMemo(
+    () =>
+      firstFound === undefined
+        ? divider
+        : {
+            before: firstFound,
+            label:
+              matches === undefined
+                ? "Already in this library"
+                : `Already in this library · ${counted(matches)}`,
+          },
+    [firstFound, divider, matches],
+  );
 
   /**
    * The two import doors, which differ only in the chooser main opens.
@@ -2427,11 +2563,11 @@ function LibraryView({
       const pasted = outcome.value;
       if (pasted.kind === "imported") {
         onImported();
-        return noteResult(
-          pasted.report.imported === 0
-            ? "Nothing new — those files are already in the library"
-            : `Pasted ${pasted.report.imported} of ${pasted.report.scanned} files`,
-        );
+        // An import in every way the window can see (main ran `import:paths`),
+        // so it says so as one: the line that stays, and the dialog when it
+        // met files already here (ADR-0075 §3.3). A transient note here was a
+        // dead end — it named nothing and went with the next click.
+        return adoptImport(pasted.report);
       }
       // Words on the clipboard are something to put in a file rather than a
       // file, so they arrive as the new file's contents and still want a name.
@@ -2441,7 +2577,7 @@ function LibraryView({
       }
       return noteResult("Nothing on the clipboard");
     })();
-  }, [noteResult, onImported, composeNamed]);
+  }, [noteResult, onImported, composeNamed, adoptImport]);
 
   /**
    * Opening an asset — from `Enter`, or from a double-click.
@@ -2783,7 +2919,13 @@ function LibraryView({
               onNewFile={composeFile}
             >
               <p className="grid-empty">
-                {query === "" ? EMPTY_LIBRARY : inTrash ? EMPTY_TRASH : NOTHING_MATCHED}
+                {query === ""
+                  ? EMPTY_LIBRARY
+                  : inTrash
+                    ? EMPTY_TRASH
+                    : query === foundQuery
+                      ? NOTHING_FOUND
+                      : NOTHING_MATCHED}
               </p>
             </AssetContextMenu>
           ) : (
@@ -2822,9 +2964,10 @@ function LibraryView({
                 loading={!paging.done}
                 onDragOut={dragOut}
                 {...(folderTiles === undefined ? {} : { folders: folderTiles })}
-                divider={divider}
+                divider={band}
                 scroll={gridScroll}
                 place={query}
+                {...(inFound ? { whereabouts } : {})}
               />
             </AssetContextMenu>
           )}
@@ -3046,6 +3189,7 @@ function LibraryView({
             ? {}
             : { folder: { id: openFolder.folder, name: openFolder.name } })}
           onIgnore={importing.ignoreDuplicates}
+          onShow={showFound}
           onFile={(folder) => {
             void importing.fileDuplicates(folder).then((filed) => {
               if (filed === undefined) return;

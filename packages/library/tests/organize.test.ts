@@ -731,6 +731,39 @@ describe("organizing a library", () => {
     ]);
   });
 
+  it("finds what the last import found, and says where each one is (ADR-0075)", async () => {
+    const [first, second, third] = ids as [AssetId, AssetId, AssetId];
+    const design = await createFolder(library, "Design", null);
+    const icons = await createFolder(library, "Icons", design);
+    const bali = await createFolder(library, "Bali", null);
+    await addToFolder(library, [first], icons);
+    await addToFolder(library, [first], bali);
+
+    // Nothing until the engine says so: a fresh connection has run no import.
+    expect(count(library, "is:found")).toBe(0);
+
+    library.db.repo.setFound([first, second, first]);
+    expect(
+      search(library, "is:found", PAGE)
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual([first, second].sort());
+    // A flag, so it narrows like one and the trash stays out of it.
+    expect(count(library, "is:found -is:unfiled")).toBe(1);
+    await trashAssets(library, [second]);
+    expect(count(library, "is:found")).toBe(1);
+
+    // Replaced whole by the next run, a run that found nothing included.
+    library.db.repo.setFound([third]);
+    expect(search(library, "is:found", PAGE).map((row) => row.id)).toEqual([third]);
+    library.db.repo.setFound([]);
+    expect(count(library, "is:found")).toBe(0);
+
+    const where = library.db.repo.whereabouts([first, third]);
+    expect(where.get(first)).toEqual(["Bali", "Design/Icons"]);
+    expect(where.get(third)).toEqual([]);
+  });
+
   it("counts an asset in two folders of one subtree once", async () => {
     // `folder:Design` finds it once, so the row beside it says one. The counts
     // were summed per folder until 2026-10-01, and said two.

@@ -96,6 +96,14 @@ export interface AssetCellProps {
   readonly assetWidth: number | null;
   readonly assetHeight: number | null;
   readonly importedAt: number;
+  /**
+   * Where the asset is filed, in a word or three — `Bali`, `Bali + 2 more`,
+   * `No folder` — or `null` to draw nothing. Only the `is:found` place sets it
+   * (ADR-0075 §3.5).
+   */
+  readonly where: string | null;
+  /** Every folder by path, one a line, for the line's tooltip. */
+  readonly whereAll: string | null;
 }
 
 export const AssetCell = memo(function AssetCell({
@@ -118,6 +126,8 @@ export const AssetCell = memo(function AssetCell({
   assetWidth,
   assetHeight,
   importedAt,
+  where,
+  whereAll,
 }: AssetCellProps): React.JSX.Element {
   const label = ext === "" ? "file" : ext;
 
@@ -153,9 +163,22 @@ export const AssetCell = memo(function AssetCell({
             onError={hideBroken}
           />
         </div>
-        <span className="cell-name" title={name}>
-          {name}
-        </span>
+        {where === null ? (
+          <span className="cell-name" title={name}>
+            {name}
+          </span>
+        ) : (
+          // The name first and the folder after it, which gives way first: a
+          // row has the width for both, and the name is what was imported.
+          <span className="cell-name cell-name-located">
+            <span className="cell-name-own" title={name}>
+              {name}
+            </span>
+            <span className="cell-where cell-where-asset" title={whereAll ?? undefined}>
+              {where}
+            </span>
+          </span>
+        )}
         {view === "details" && (
           <>
             <span className="cell-field">{label.toUpperCase()}</span>
@@ -221,6 +244,16 @@ export const AssetCell = memo(function AssetCell({
         {ext !== "" && (
           <span className="cell-ext" aria-hidden="true">
             {ext}
+          </span>
+        )}
+        {/*
+          Where it is filed, over the picture's top edge (ADR-0075 §3.5): an
+          icon's caption is the width of a name and no more, so the line goes
+          where the extension went, at the other end.
+        */}
+        {where !== null && (
+          <span className="cell-located" title={whereAll ?? undefined}>
+            {where}
           </span>
         )}
       </div>

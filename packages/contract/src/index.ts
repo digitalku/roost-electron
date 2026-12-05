@@ -77,6 +77,7 @@ export {
   type WireDeriveFailures,
   type WireDeriveReason,
   type WireDeriveStatus,
+  type WireDuplicate,
   type WireEagleReport,
   type WireEagleSurvey,
   type WireExportReport,
@@ -124,6 +125,7 @@ export {
   type WireThumbnailChosen,
   type WireTransferProgress,
   type WireTransferReport,
+  type WireWhereabouts,
 } from "./dto.js";
 export {
   checkEventEnvelope,

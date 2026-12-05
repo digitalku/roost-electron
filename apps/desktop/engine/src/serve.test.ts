@@ -789,8 +789,10 @@ describe("the engine's message loop", () => {
       reply as { value: Record<string, { query: string; name: string; stars: number | null }[]> }
     ).value;
 
+    // `found` is a query and not a row (ADR-0075 §3.1): what *Show them* opens.
     expect(Object.keys(value).sort()).toEqual([
       "folders",
+      "found",
       "places",
       "ratings",
       "smartFolders",
@@ -804,6 +806,11 @@ describe("the engine's message loop", () => {
     // and no single entry could carry it (ADR-0035).
     for (const [section, rows] of Object.entries(value)) {
       if (section === "types") continue;
+      // Not a list of rows but the query itself.
+      if (section === "found") {
+        expect(rows).toBe("is:found");
+        continue;
+      }
       for (const row of rows) expect(typeof row.query).toBe("string");
     }
 
@@ -1396,7 +1403,7 @@ describe("the engine's message loop", () => {
       [
         "bytes",
         "cancelled",
-        "duplicateNames",
+        "duplicatePreview",
         "duplicates",
         "duplicatesPlaced",
         "elapsedMs",
@@ -1458,7 +1465,26 @@ describe("the engine's message loop", () => {
     });
     const report = (again as { value: Record<string, unknown> }).value;
     expect(report["duplicates"]).toBe(1);
-    expect(report["duplicateNames"]).toEqual(["one.txt"]);
+    const [only] = report["duplicatePreview"] as { name: string; id: string }[];
+    expect(only?.name).toBe("one.txt");
+
+    // What *Show them* opens, and what each card says (ADR-0075): the asset it
+    // matched, by the engine's own query, in the folder its directory became.
+    const sidebar = (await ask(51, { type: "library:sidebar" })) as {
+      value: { found: string };
+    };
+    expect(sidebar.value.found).toBe("is:found");
+    const page = (await ask(52, {
+      type: "assets:page",
+      query: "is:found",
+      limit: 10,
+      after: null,
+      sort: null,
+    })) as { value: { assets: { id: string }[] } };
+    expect(page.value.assets.map((card) => card.id)).toEqual([only?.id]);
+    expect(
+      (await ask(53, { type: "assets:whereabouts", ids: [only?.id ?? ""] })) as unknown,
+    ).toMatchObject({ value: [{ id: only?.id, paths: ["Design/landing"] }] });
 
     // And now the answer to the pop-up. The hashes are never sent: the engine
     // kept the list the run reported.
@@ -1489,6 +1515,10 @@ describe("the engine's message loop", () => {
     });
 
     expect((filed as { value: unknown }).value).toEqual({ filed: 0, expired: true });
+    // Nor anything to show: the set is the session's, and none has run.
+    expect((await ask(4, { type: "assets:count", query: "is:found" })) as unknown).toMatchObject({
+      value: 0,
+    });
   });
 
   it("reports progress, and announces the change once at the end", async () => {

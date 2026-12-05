@@ -265,6 +265,10 @@ function flagSql(flag: Flag): string {
     // A seek on the membership key, whose first column is the asset.
     case "unfiled":
       return "NOT EXISTS (SELECT 1 FROM asset_folders af WHERE af.asset_id = a.id)";
+    // A seek on the set's primary key. The table is made by every connection
+    // `@roost/core` opens and filled by the engine alone (ADR-0075 §3.1).
+    case "found":
+      return "EXISTS (SELECT 1 FROM temp.found_assets fa WHERE fa.asset_id = a.id)";
   }
 }
 

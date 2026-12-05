@@ -50,6 +50,7 @@ const SIDEBAR: WireSidebar = {
     { ext: "png", count: 412 },
     { ext: "jpg", count: 188 },
   ],
+  found: "is:found",
 };
 
 /**
@@ -438,6 +439,7 @@ describe("the navigation pane", () => {
           smartFolders: [],
           tags: [],
           types: [],
+          found: "is:found",
         }}
       />,
     );

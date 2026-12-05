@@ -236,6 +236,12 @@ export class EngineHost {
       case "assets:count":
         return matches(this.#require(), request.query);
 
+      case "assets:whereabouts": {
+        const ids = request.ids.map(parseAssetId);
+        const where = this.#require().db.repo.whereabouts(ids);
+        return ids.map((id) => ({ id, paths: where.get(id) ?? [] }));
+      }
+
       case "query:check":
         return check(this.#require(), request.query);
 
@@ -867,6 +873,9 @@ export class EngineHost {
       places: report.duplicatePlaces,
       base: folder,
     };
+    // What `is:found` shows, replaced with the list it shows beside (ADR-0075
+    // §3.1): a run that found nothing empties it, as it empties the list.
+    library.db.repo.setFound(report.duplicateIds);
 
     this.onChanged?.();
     return reportOf(report, derived?.derived ?? 0);
@@ -1665,6 +1674,7 @@ function sidebarOf(library: Library): WireSidebar {
     // Straight across: the one vocabulary here that is not a row, because a
     // facet value carries no query of its own (ADR-0035).
     types: sidebar.types,
+    found: sidebar.found,
   };
 }
 
@@ -1878,7 +1888,11 @@ function reportOf(report: ImportReport, thumbnails: number): WireImportReport {
     failed: report.failed.map((failure) => ({ path: failure.path, reason: failure.reason })),
     // A preview. The rest stays in the engine, which is what the dialog's
     // button acts through (ADR-0037 §3.1).
-    duplicateNames: report.duplicateNames,
+    // Names and ids are collected together for the first few, so they line up.
+    duplicatePreview: report.duplicateNames.flatMap((name, at) => {
+      const id = report.duplicateIds[at];
+      return id === undefined ? [] : [{ name, id }];
+    }),
     duplicatesPlaced: report.duplicatePlaces.some((place) => place.length > 0),
     folders: report.folders,
   };

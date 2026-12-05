@@ -203,6 +203,8 @@ export interface FakeEngineOptions {
   readonly importAdds?: readonly AssetCard[];
   /** What `import:fileDuplicates` answers with (ADR-0037 §3). */
   readonly filed?: WireFiled;
+  /** Every folder by path, by asset id, for `assets:whereabouts` (ADR-0075 §3.5). */
+  readonly whereabouts?: Readonly<Record<string, readonly string[]>>;
   readonly importProgress?: readonly ImportProgress[];
   /** What `dialog:chooseEagle` answers with. `null` is a cancelled dialog. */
   readonly eagleDialog?: string | null;
@@ -289,7 +291,7 @@ const EMPTY_EAGLE_REPORT: WireEagleReport = {
   failed: [],
 };
 
-const EMPTY_REPORT: WireImportReport = {
+export const EMPTY_REPORT: WireImportReport = {
   cancelled: false,
   scanned: 0,
   imported: 0,
@@ -302,7 +304,7 @@ const EMPTY_REPORT: WireImportReport = {
   thumbnails: 0,
   elapsedMs: 0,
   failed: [],
-  duplicateNames: [],
+  duplicatePreview: [],
   duplicatesPlaced: false,
   folders: 0,
 };
@@ -350,6 +352,7 @@ const EMPTY_SIDEBAR: WireSidebar = {
   smartFolders: [],
   tags: [],
   types: [],
+  found: "is:found",
 };
 
 /**
@@ -415,6 +418,9 @@ export class FakeEngine {
 
   /** The last text `clipboard:copyText` was given, or `undefined` for none. */
   copied: string | undefined;
+
+  /** Every list of ids `assets:whereabouts` was asked about, in order. */
+  readonly whereaboutsAsked: (readonly string[])[] = [];
 
   readonly #options: FakeEngineOptions;
   readonly #libraries = new Map<string, FakeLibrary>();
@@ -1714,6 +1720,13 @@ export class FakeEngine {
             ? { ok: true, message: null, at: null }
             : { ok: false, message: bad.message, at: bad.at },
         );
+      }
+
+      case "assets:whereabouts": {
+        if (this.#open === undefined) return problem("remote", "No library is open", {});
+        this.whereaboutsAsked.push(request.ids);
+        const known = this.#options.whereabouts ?? {};
+        return ok(request.ids.map((id) => ({ id, paths: known[id] ?? [] })));
       }
 
       case "assets:count": {

@@ -526,6 +526,9 @@ rating:>=4                    1 to 5; anything else is a parse error, not an emp
 is:untagged is:tagged is:rated is:unrated
 is:unfiled                    in no folder at all (ADR-0068), the sidebar's No folder;
                               no `is:filed` beside it, since `-is:unfiled` says that
+is:found                      found already here by the last import run (ADR-0075), what
+                              the duplicates dialog's Show them opens; a set the engine
+                              holds for its session, so a fresh connection finds nothing
 is:favorite                   retired (ADR-0029) and still in the grammar: nothing sets one
                               any more, and a smart folder that says it must still parse
 is:trashed                    in the trash; also `is:trash`
@@ -582,6 +585,14 @@ Implicit `AND` between terms; `OR` and parentheses supported. Grammar, parser, a
 compiler live in `@roost/search`.
 
 ### Notes on compiling RQL
+
+- `is:found` is the one flag that reads no column. It compiles to a membership test against
+  `temp.found_assets (asset_id TEXT PRIMARY KEY) WITHOUT ROWID`, which `Repo`'s constructor
+  makes on every connection — so a compiled query naming it prepares anywhere, the CLI's
+  included — and which only the engine fills, with the asset each duplicate of the last
+  import run matched (`Repo.setFound`, ADR-0075 §3.1). It is in SQLite's `temp` schema, never in
+  `index.db`, so it is not part of the schema version and invariant 1 has nothing to rebuild:
+  it ends with the connection.
 
 - `is:duplicate` could mean "same content hash" in version 2, where two assets may hold
   identical bytes — but it does not: it means *perceptually* near-duplicate, via `asset_hashes`,

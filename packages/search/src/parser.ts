@@ -229,6 +229,8 @@ function toFlag(value: string, at: number): Flag {
       return "unrated";
     case "unfiled":
       return "unfiled";
+    case "found":
+      return "found";
     case "trashed":
     case "trash":
       return "trashed";

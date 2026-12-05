@@ -459,6 +459,12 @@ support · library merge · on-image annotation.
 
 ## Decision status
 
+**ADR-0075 — showing what an import found already here** was proposed and **accepted** on
+2026-12-02, every part as recommended, and built the same day. The duplicates dialog's *Show them*
+opens `is:found`, a flag over a set the engine holds for its session; each name selects its asset;
+a card there says which folder it is in; a paste asks the same question; the status line's
+*N already here* asks again. A notification centre was declined for now. No format change.
+
 **ADR-0074 — a window onto another Roost** was proposed and **accepted** on 2026-11-29, every
 answer as recommended: the door in the picker and the recent list, one widened allowlist for every
 device, the password, the name, sharing, installing and transfers kept for the owner, the same

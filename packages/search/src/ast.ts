@@ -26,6 +26,15 @@ export const FLAGS = [
    */
   "unfiled",
   /**
+   * Found already here by the last import run (ADR-0075): the place the
+   * duplicates dialog's *Show them* opens.
+   *
+   * The one flag that reads no column. It tests membership of a set the engine
+   * holds for its session, `temp.found_assets`, so it says nothing about an
+   * asset that a rebuild could recover, and a fresh connection finds nothing.
+   */
+  "found",
+  /**
    * In the trash (ADR-0022).
    *
    * The one flag that changes the *scope* of a query rather than narrowing it:

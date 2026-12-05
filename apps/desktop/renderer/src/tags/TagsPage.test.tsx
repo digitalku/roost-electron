@@ -62,6 +62,7 @@ const open = async (tagList: WireTagList = LIST) => {
         stars: null,
       })),
       types: [],
+      found: "is:found",
     },
     tagList,
   });

@@ -988,8 +988,9 @@ it did before. The status line says how many folders the run made, because the s
 them without anybody making one.
 
 **Importing from Eagle is the exception**, and not by a special case: an Eagle library brings its own
-folders (ADR-0032), so its importer never names one. Pasting files is the other (ADR-0026) — half of
-what a paste can carry is not a file.
+folders (ADR-0032), so its importer never names one. A paste of files has joined the folder on
+screen since ADR-0037 §7, and since ADR-0075 §3.3 it says what it found already here exactly as an
+import does: the line that stays, and the dialog below.
 
 Afterwards, a run that found files already in the library says so in a `Dialog`:
 
@@ -1001,7 +1002,7 @@ Nothing was copied twice — Roost recognises a file by its contents.
   autumn-4.jpg
   …and 12 more
 
-[ Ignore all ]                       [ Add to Design ]
+[ Ignore all ]  [ Show them ]        [ Add to Design ]
 ```
 
 **It comes after the run, not before it.** Deduplication here is structural — identical bytes have
@@ -1024,6 +1025,26 @@ joins the folder its directory became, made then if the run did not need it (ADR
 dialog, with the rest counted — re-importing a large directory is the ordinary way to produce a
 hundred thousand duplicates. The hashes never reach the window: the engine keeps the list the run
 reported, and the button acts on all of it.
+
+**It leads to them** (ADR-0075). The question a person has after *already here* is *where*, and a
+name does not answer it: the library may hold the file under another name, in no folder or in five.
+
+- **Show them** opens a place holding every asset the run found, once each. It is a query,
+  `is:found`, written by the engine (`WireSidebar.found`) and applied as a sidebar row's query is,
+  so Back leaves it, the view menu is All assets', the filter bar narrows it and the count is its
+  own. A band across its top, drawn by §6's divider, reads *Already in this library · N*: that is
+  the place's title, since the search field's `is:found` is not a sentence. Empty, it says
+  *Nothing the last import met was already here*, which is what a library opened since shows.
+- **Each name is a link.** It opens the same place with that asset selected, so the inspector says
+  which folders it is in and a click on one goes there (§3.9). The window pages towards an asset
+  until it arrives, 50 pages at most.
+- **A card in that place says where it is**, in one line: the folder's own name, `Bali + 2 more`
+  for several, or `No folder`, with every path in its tooltip. Over the picture's top-left corner
+  in Icons, which the extension leaves free; after the name in Compact and Details. In that place
+  and no other, asked for with `assets:whereabouts` as each page arrives.
+- **The status line's *N already here* is a button of its own**, which asks the question again; the
+  rest of the line still puts it away. The engine keeps the list until the next run, so the dialog
+  asked again can still file them.
 
 ### 3.12 About, and the credit under the picker
 

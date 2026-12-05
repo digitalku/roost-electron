@@ -1220,6 +1220,13 @@ button:disabled {
   margin-left: calc(var(--space-5) * -1);
 }
 
+/* Each name leads to its asset (ADR-0075 §3.2): a link, left-aligned as the
+   list's text was, and as long as the name it carries. */
+.duplicate-name {
+  text-align: left;
+  font: inherit;
+}
+
 /* ── A list inside a dialog, and the aside under it (JournalNotice) ─────────── */
 
 /* Scrolls rather than grows: one group is three lines and eight names, and a

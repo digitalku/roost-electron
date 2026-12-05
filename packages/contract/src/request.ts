@@ -57,6 +57,7 @@ import type {
   WireTextSaved,
   WireThumbnailChosen,
   WireTransferReport,
+  WireWhereabouts,
 } from "./dto.js";
 import {
   type HandoffCost,
@@ -214,6 +215,12 @@ export type Request =
    * per scroll.
    */
   | { readonly type: "assets:count"; readonly query: string }
+  /**
+   * Where each of these assets is filed, for the cards of the `is:found` place
+   * (ADR-0075 §3.5). The window asks for the cards it holds, a page at a time,
+   * and in no other place.
+   */
+  | { readonly type: "assets:whereabouts"; readonly ids: readonly string[] }
   /**
    * Whether a query parses, and where it stopped.
    *
@@ -1009,6 +1016,7 @@ export interface Responses {
   "library:sidebar": WireSidebar;
   "assets:page": AssetPage;
   "assets:count": number;
+  "assets:whereabouts": readonly WireWhereabouts[];
   "query:check": QueryCheck;
   "query:split": WireSplitQuery;
   /** The composed query text, which the window puts in the search field. */
@@ -1258,6 +1266,14 @@ export const REQUEST_VALIDATORS: {
   "assets:count": (source) => {
     const query = readString(source, "query");
     return query.ok ? ok({ type: "assets:count", query: query.value }) : query;
+  },
+  "assets:whereabouts": (source) => {
+    const ids = readAssetIdArray(source, "ids");
+    if (!ids.ok) return ids;
+    // A page's worth. The window asks for the cards it holds, and a longer
+    // list is a message nothing here wrote.
+    if (ids.value.length > MAX_PAGE_LIMIT) return bad(`ids: at most ${MAX_PAGE_LIMIT}`);
+    return ok({ type: "assets:whereabouts", ids: ids.value });
   },
 
   "query:check": (source) => {
