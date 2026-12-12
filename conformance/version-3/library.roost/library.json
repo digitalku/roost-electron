@@ -1,0 +1,14 @@
+{
+  "roost_library_version": 3,
+  "id": "7b2e9c41-5d3a-4f86-9e10-c4a8b6d2f053",
+  "name": "With a password",
+  "created_at": 1767225600,
+  "password": {
+    "kdf": "scrypt",
+    "n": 131072,
+    "r": 8,
+    "p": 1,
+    "salt": "5d1c0e7a9b3f48e2a6c4d8b0f2e1a937",
+    "hash": "685e6f5996e698be38e42e074439e984e4f6c9b29d9fad50614457eb57a4dfc3"
+  }
+}

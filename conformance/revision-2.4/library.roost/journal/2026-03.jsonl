@@ -1,0 +1,10 @@
+{"ts":1772323200,"op":"add","id":"T4G9D3XKW2NB","ext":"txt","name":"one"}
+{"ts":1772323201,"op":"add","id":"R7C2M8PQ5ZHV","ext":"txt","name":"two"}
+{"ts":1772323202,"op":"tag_add","asset":"T4G9D3XKW2NB","tags":["wood","glass"]}
+{"ts":1772323203,"op":"tag_add","asset":"R7C2M8PQ5ZHV","tags":["Wood"]}
+{"ts":1772323204,"op":"tag_group_create","id":1,"name":"Material"}
+{"ts":1772323205,"op":"tag_group_set","tag":"wood","group":1}
+{"ts":1772323206,"op":"tag_group_set","tag":"glass","group":1}
+{"ts":1772323207,"op":"tag_delete","tag":"WOOD"}
+{"ts":1772323208,"op":"tag_delete","tag":"never-was"}
+{"ts":1772323209,"op":"tag_add","asset":"R7C2M8PQ5ZHV","tags":["wood"]}

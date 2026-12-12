@@ -30,9 +30,12 @@ index.db-shm
 # 2026-09-12 took it with nothing to restore it from.
 !packages/core/src/db/__fixtures__/rust-written-index/index.db
 
-# And the conformance library, which is a fixture rather than a scratch library
-# (ADR-0052). It is committed without a cache, and must stay that way.
+# And the conformance libraries, which are fixtures rather than scratch
+# libraries (ADR-0052). They are committed without a cache, and must stay that
+# way. The blanket rule above had kept the two under revision-2.4/ and
+# version-3/ out of the repository until 2026-12-12.
 !/conformance/library.roost/
+!/conformance/*/library.roost/
 
 # Screenshots dropped here to show the running app in conversation. They are a
 # few megabytes each and describe one moment of a UI that keeps changing.
