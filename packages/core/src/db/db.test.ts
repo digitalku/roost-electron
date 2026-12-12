@@ -13,6 +13,7 @@ import {
 import { Db } from "./database.js";
 import { applyMigrations, latestSchemaVersion, migrationSql } from "./migrations.js";
 import { THUMBNAILS_FILE } from "./pictures.js";
+import { PRUNE_THUMBS } from "./repo.js";
 import { IndexSink } from "./sink.js";
 
 /** Every table the binding specification's schema v1 defines. */
@@ -476,6 +477,23 @@ describe("the thumbnail database (ADR-0051)", () => {
       expect(db.reclaimPictureSpace()).toBeGreaterThan(50 * 8192 * 0.9);
     } finally {
       db.close();
+    }
+  });
+
+  it("prunes the pictures without reading them", () => {
+    // A row of `thumbs` holds its picture, so a scan reads every picture in
+    // the library: 46 s at a million, at every fold.
+    Db.open(join(dir, "index.db")).close();
+    const raw = new BetterSqlite3(join(dir, "index.db"), { readonly: true });
+    try {
+      raw.prepare("ATTACH DATABASE ? AS pictures").run(join(dir, THUMBNAILS_FILE));
+      const plan = (raw.prepare(`EXPLAIN QUERY PLAN ${PRUNE_THUMBS}`).all() as { detail: string }[])
+        .map((row) => row.detail)
+        .filter((detail) => detail.includes("thumbs"));
+      expect(plan.length).toBeGreaterThan(0);
+      for (const detail of plan) expect(detail).toContain("COVERING INDEX");
+    } finally {
+      raw.close();
     }
   });
 

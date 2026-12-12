@@ -564,6 +564,14 @@ function membership(row: FolderRollup): FolderMembership {
  * *can* return is `null` where the schema allows it, and those columns are
  * typed `| null` accordingly.
  */
+/**
+ * Deletes the pictures of assets the index no longer holds, finding them on
+ * `thumbs`' primary key ({@link Repo.prunePictures}).
+ */
+export const PRUNE_THUMBS = `DELETE FROM pictures.thumbs
+  WHERE asset_id IN (SELECT asset_id FROM pictures.thumbs
+                      WHERE asset_id NOT IN (SELECT id FROM main.assets))`;
+
 export class Repo {
   readonly #db: Database;
   readonly #cache = new Map<string, Statement>();
@@ -1702,11 +1710,14 @@ export class Repo {
    * what does its job. It runs after a rebuild and after a fold, when the
    * journal may no longer have an asset the pictures do, and from `doctor`.
    * `NOT IN` over the primary key is a single anti-join, not a probe per row.
+   *
+   * The orphans among the pictures are found on `thumbs`' primary key rather
+   * than by scanning it: a row holds its picture, so a scan reads the whole
+   * file, 46 s at a million assets, where the index's walk takes 0.2 to 1.2 s
+   * (`../roost`'s `BENCHMARKS.md`, 2026-12-12).
    */
   prunePictures(): number {
-    const thumbs = this.#s(
-      "DELETE FROM pictures.thumbs WHERE asset_id NOT IN (SELECT id FROM main.assets)",
-    ).run().changes;
+    const thumbs = this.#s(PRUNE_THUMBS).run().changes;
     const sources = this.#s(
       "DELETE FROM pictures.sources WHERE asset_id NOT IN (SELECT id FROM main.assets)",
     ).run().changes;
