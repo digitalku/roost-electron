@@ -15,6 +15,7 @@ import type {
   DeriveProgress,
   ImportProgress,
   InstallableBackend,
+  WireExportProgress,
   WireRedrawn,
   WireTransferProgress,
 } from "./dto.js";
@@ -92,6 +93,11 @@ export type Event =
    * hard disk is minutes of "0 of 1".
    */
   | ({ readonly type: "transfer:progress" } & WireTransferProgress)
+  /**
+   * How far exporting a folder has got (ADR-0080). Numbers, like
+   * `transfer:progress`, because they exist only while it runs.
+   */
+  | ({ readonly type: "export:progress" } & WireExportProgress)
   /**
    * Assets whose derived data was just replaced, and when.
    *
@@ -247,6 +253,14 @@ export const EVENT_VALIDATORS: {
       bytesDone: counts["bytesDone"] ?? 0,
       bytesTotal: counts["bytesTotal"] ?? 0,
     });
+  },
+
+  "export:progress": (source) => {
+    const done = readInteger(source, "done");
+    if (!done.ok) return done;
+    const total = readInteger(source, "total");
+    if (!total.ok) return total;
+    return ok({ type: "export:progress", done: done.value, total: total.value });
   },
 
   "assets:derived": (source) => {

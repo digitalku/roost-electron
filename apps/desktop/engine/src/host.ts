@@ -66,7 +66,11 @@ import {
   enqueueMissing,
   ensurePreview,
   exportAssets,
+  exportFolder,
+  exportFolderProperties, // roost-props (temporary): ADR-0081.
   type FileWatcher,
+  type FolderExportProgress,
+  type FolderExportReport,
   type FoldProgress,
   fileInPlaces,
   findFolders,
@@ -82,6 +86,7 @@ import {
   matches,
   measureUnread,
   moveFolder,
+  type PropertiesExportReport, // roost-props (temporary): ADR-0081.
   pinLibrary,
   previewDeleteInFolder,
   previewFolderDeletion,
@@ -509,6 +514,16 @@ export class EngineHost {
 
       case "folder:deletePreview":
         return previewFolderDeletion(this.#require(), request.folder);
+
+      case "folder:export":
+        // No journal line, as with `assets:export`: reading the store and
+        // writing outside it changes nothing about the library.
+        return this.#exportFolder(request.folder, request.destination);
+
+      // roost-props (temporary): Export file properties… (ADR-0081). No journal
+      // line either: it reads the library and writes only the directory made.
+      case "folder:exportProperties":
+        return this.#exportFolderProperties(request.folder, request.destination);
 
       // The tags page (ADR-0061). Each edit is announced as any other is, so the
       // page, the sidebar and the filter bar all read again.
@@ -1175,6 +1190,39 @@ export class EngineHost {
       this.#transferring = undefined;
     }
   }
+
+  /** A folder copied out (ADR-0080), telling how far at most every 250 ms. */
+  async #exportFolder(folder: number, destination: string): Promise<FolderExportReport> {
+    let told = 0;
+    return exportFolder(this.#require(), folder, destination, (progress) => {
+      const now = performance.now();
+      const last = progress.done === progress.total;
+      if (progress.done > 0 && !last && now - told < TRANSFER_PROGRESS_MS) return;
+      told = now;
+      this.onExportProgress?.(progress);
+    });
+  }
+
+  /**
+   * roost-props (temporary): a folder's file properties written out (ADR-0081),
+   * telling how far through `export:progress` as {@link #exportFolder} does.
+   */
+  async #exportFolderProperties(
+    folder: number,
+    destination: string,
+  ): Promise<PropertiesExportReport> {
+    let told = 0;
+    return exportFolderProperties(this.#require(), folder, destination, (progress) => {
+      const now = performance.now();
+      const last = progress.done === progress.total;
+      if (progress.done > 0 && !last && now - told < TRANSFER_PROGRESS_MS) return;
+      told = now;
+      this.onExportProgress?.(progress);
+    });
+  }
+
+  /** Set by `serve`, like {@link onProgress}. */
+  onExportProgress: ((progress: FolderExportProgress) => void) | undefined;
 
   /** Set by `serve`, like {@link onProgress}. */
   onTransferProgress: ((progress: TransferProgress) => void) | undefined;

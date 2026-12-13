@@ -132,7 +132,13 @@ export {
   UnknownTagGroupError,
   UnsoundReclaimError,
 } from "./error.js";
-export { type ExportReport, exportAssets } from "./export.js";
+export {
+  type ExportReport,
+  exportAssets,
+  exportFolder,
+  type FolderExportProgress,
+  type FolderExportReport,
+} from "./export.js";
 export {
   type FixtureOptions,
   type FixtureReport,
@@ -201,6 +207,16 @@ export {
   withLibrarySuffix,
 } from "./naming.js";
 export type { PasswordRecord, Unlock } from "./password.js";
+// roost-props (temporary): Export file properties… (ADR-0081).
+export {
+  exportFolderProperties,
+  PROPERTIES_FILE,
+  type PropertiesDocument,
+  type PropertiesExportProgress,
+  type PropertiesExportReport,
+  type PropertiesFile,
+  type PropertiesTimelineEntry,
+} from "./properties-export.js";
 export { type Received, receiveFile } from "./receive.js";
 export {
   forgetLibrary,

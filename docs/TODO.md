@@ -162,9 +162,33 @@ Two things that are no longer blocked, but are still easy to get wrong:
 
 ## 3. To build — the working list
 
+### Exporting a folder (ADR-0080) — accepted and built 2026-12-13
+
+- [x] **Export folder…** in a folder row's menu and a tile's: the folder a directory in the one
+  chosen, subfolders directories in it, an asset in two copied into both, the trash left behind, a
+  new `Name (2)` beside a directory already there; *Exporting Bali… 120 of 1,500* in the status
+  bar, no ×. `exportFolder`, `folder:export`, `export:progress`, `FolderExport.tsx`; 5 library
+  tests, an engine test, 4 window tests, `check-export-folder.mjs` (6 checks).
+- [ ] 🟢 In a window onto another Roost (ADR-0074): needs a request that walks the tree there and a
+  `REMOTE.md` revision. When asked for (ADR-0080 §2.4).
+- [ ] 🟡 `check-folders.mjs` stops at *"no drag was intercepted; nothing started a drag"*, on
+  `47e4d8c` as well as with ADR-0080 (2026-12-13, Ubuntu 26.04, GNOME Wayland). Not caused by the
+  export; find what the drag needs on this desktop.
+
+### Exporting file properties (ADR-0081) — temporary, built 2026-12-13
+
+- [x] **Export file properties…** after Export folder… in a folder's menu: `<Folder> properties`
+  with `roost-properties.json` (Export folder…'s paths; tags, source, note, timeline) and each
+  video's subtitle tracks named after it, for Catalogger's Import File Properties.
+  `exportFolderProperties`, `folder:exportProperties`, `FolderPropertiesExport.tsx`; 7 library
+  tests, an engine test, a contract test, 3 + 1 window tests. Not parity.
+- [ ] 🟢 **Remove it** in one commit once the owner has carried the properties across: ADR-0081's
+  files and every line marked `roost-props (temporary)`.
+
 ### Rust and GTK4 (ADR-0076) — accepted 2026-12-05
 
-New features in the Electron build are frozen; fixes still land. Everything below waits on the
+**Paused on 2026-12-13**: the Rust rewrite waits and this build takes new features again
+(`ROADMAP.md` §Decision status). The items below are the rewrite's, tracked in `../roost`. Everything below waits on the
 first item.
 
 - [ ] 🔴 **The spike** (ADR-0076 §4.1), on a branch, about two weeks: a format 2 library opened, a

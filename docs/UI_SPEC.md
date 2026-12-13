@@ -1420,6 +1420,16 @@ dialog (ADR-0033 §8), **Rename…**, and **Delete folder…**. The heading is d
 the section is empty, which no other section does — a new library with no folders and no way to make
 one is a dead end, and it was the state of every new library until this changed.
 
+**Export folder…** sits in the same menu, and so in a folder tile's (ADR-0080): a directory chosen,
+the folder made there as a directory and its subfolders as directories in it, an asset in two of them
+copied into both, the trash left behind. The folder's directory is always new — `Bali (2)` beside a
+`Bali` already there. The status bar counts while it runs, *Exporting Bali… 120 of 1,500*, with no ×,
+and says what it did where Export… does. Not drawn in a window onto another Roost.
+
+**Export file properties…** follows it, *temporary* (ADR-0081, not parity): `<Folder> properties` in
+the directory chosen, holding `roost-properties.json` (tags, source, note and timeline of every file,
+under Export folder…'s paths) and each video's subtitle tracks named after it, for Catalogger.
+
 **The tree is searched from a magnifier in its heading**, which reveals a field under it and takes
 the caret with it. Only this section has one: Places is four rows, and a folder tree is the only
 part of the pane that grows to the hundred rows that prompted ADR-0033.

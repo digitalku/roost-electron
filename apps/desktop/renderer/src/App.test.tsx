@@ -1448,6 +1448,88 @@ describe("the navigation pane, in the window", () => {
     expect(screen.queryByRole("button", { name: /Design/ })).toBeNull();
   });
 
+  it("exports a folder from its row's menu into the directory chosen", async () => {
+    // ADR-0080: the folder as a directory, from the same menu as its other
+    // commands, and the result in the status bar as Export…'s is.
+    const engine = new FakeEngine({
+      openLibraryDialog: HOLIDAY,
+      chooseLocationDialog: "/home/someone/Exports",
+      existing: [{ root: HOLIDAY, name: "Holiday Photos" }],
+      stats: { assets: 9 },
+      assets: Array.from({ length: 9 }, (_, i) => fakeAsset(i)),
+      sidebar: {
+        ratings: [],
+        places: [],
+        folders: [DESIGN],
+        smartFolders: [],
+        tags: [],
+        types: [],
+        found: "is:found",
+      },
+    });
+    install(engine);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: "Open library…" }));
+    await waitFor(() => expect(screen.getAllByRole("option").length).toBe(9));
+
+    const row = screen.getByRole("button", { name: "Design 2" });
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    await user.click(await screen.findByRole("menuitem", { name: "Export folder…" }));
+
+    await waitFor(() =>
+      expect(engine.seen.some((request) => request.type === "folder:export")).toBe(true),
+    );
+    expect(engine.seen.find((r) => r.type === "folder:export")).toMatchObject({
+      folder: 7,
+      destination: "/home/someone/Exports",
+    });
+    expect(await screen.findByText("Exported Design: 0 files")).toBeDefined();
+  });
+
+  // roost-props (temporary): Export file properties… (ADR-0081).
+  it("exports a folder's file properties from its row's menu into the directory chosen", async () => {
+    const engine = new FakeEngine({
+      openLibraryDialog: HOLIDAY,
+      chooseLocationDialog: "/home/someone/Exports",
+      existing: [{ root: HOLIDAY, name: "Holiday Photos" }],
+      stats: { assets: 9 },
+      assets: Array.from({ length: 9 }, (_, i) => fakeAsset(i)),
+      sidebar: {
+        ratings: [],
+        places: [],
+        folders: [DESIGN],
+        smartFolders: [],
+        tags: [],
+        types: [],
+        found: "is:found",
+      },
+    });
+    install(engine);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: "Open library…" }));
+    await waitFor(() => expect(screen.getAllByRole("option").length).toBe(9));
+
+    const row = screen.getByRole("button", { name: "Design 2" });
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    // Right after Export folder…, in the same menu.
+    const items = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+    expect(items.indexOf("Export file properties…")).toBe(items.indexOf("Export folder…") + 1);
+    await user.click(screen.getByRole("menuitem", { name: "Export file properties…" }));
+
+    await waitFor(() =>
+      expect(engine.seen.some((request) => request.type === "folder:exportProperties")).toBe(true),
+    );
+    expect(engine.seen.find((r) => r.type === "folder:exportProperties")).toMatchObject({
+      folder: 7,
+      destination: "/home/someone/Exports",
+    });
+    expect(await screen.findByText("Exported properties of Design: 0 files")).toBeDefined();
+  });
+
   it("empties the trash from the sidebar row, once the dialog is answered", async () => {
     // Asked for 2026-09-08. The command was in the grid's menu only, so
     // reaching it meant standing in the Trash place first — and the row that

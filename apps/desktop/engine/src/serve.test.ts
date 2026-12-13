@@ -371,6 +371,81 @@ describe("the engine's message loop", () => {
     await ask(100, { type: "library:open", path: root });
   };
 
+  it("exports a folder as a directory and says how far it has got (ADR-0080)", async () => {
+    await libraryOf(3);
+    const page = (await ask(1, {
+      type: "assets:page",
+      query: "",
+      limit: 10,
+      after: null,
+      sort: null,
+    })) as { value: { assets: { id: string }[] } };
+    const made = await ask(2, { type: "folder:create", name: "source", parent: null });
+    const folder = (made as { value: number }).value;
+    await ask(3, {
+      type: "asset:folderAdd",
+      ids: page.value.assets.map((asset) => asset.id),
+      folder,
+    });
+    const destination = join(dir, "exports");
+
+    const reply = await ask(4, { type: "folder:export", folder, destination });
+
+    expect(reply).toMatchObject({
+      ok: true,
+      value: { exported: 3, renamed: 0, missing: 0, failed: 0, directory: "source", folders: 1 },
+    });
+    expect((await readdir(join(destination, "source"))).sort()).toEqual([
+      "file-0.txt",
+      "file-1.txt",
+      "file-2.txt",
+    ]);
+    // The last word is never throttled away, as with a transfer's.
+    const events = port.sent
+      .map((message) => (message as { event?: { type: string } }).event)
+      .filter((event) => event?.type === "export:progress");
+    expect(events.at(-1)).toEqual({ type: "export:progress", done: 3, total: 3 });
+  });
+
+  // roost-props (temporary): Export file properties… (ADR-0081).
+  it("exports a folder's file properties and says how far it has got (ADR-0081)", async () => {
+    await libraryOf(3);
+    const page = (await ask(1, {
+      type: "assets:page",
+      query: "",
+      limit: 10,
+      after: null,
+      sort: null,
+    })) as { value: { assets: { id: string }[] } };
+    const made = await ask(2, { type: "folder:create", name: "source", parent: null });
+    const folder = (made as { value: number }).value;
+    await ask(3, {
+      type: "asset:folderAdd",
+      ids: page.value.assets.map((asset) => asset.id),
+      folder,
+    });
+    const destination = join(dir, "exports");
+
+    const reply = await ask(4, { type: "folder:exportProperties", folder, destination });
+
+    expect(reply).toMatchObject({
+      ok: true,
+      value: { directory: "source properties", files: 3, subtitles: 0, missing: 0, failed: 0 },
+    });
+    const written = JSON.parse(
+      await readFile(join(destination, "source properties", "roost-properties.json"), "utf8"),
+    ) as { files: { path: string }[] };
+    expect(written.files.map((file) => file.path).sort()).toEqual([
+      "file-0.txt",
+      "file-1.txt",
+      "file-2.txt",
+    ]);
+    const events = port.sent
+      .map((message) => (message as { event?: { type: string } }).event)
+      .filter((event) => event?.type === "export:progress");
+    expect(events.at(-1)).toEqual({ type: "export:progress", done: 3, total: 3 });
+  });
+
   it("moves assets into another library and keeps its own open (ADR-0054)", async () => {
     await libraryOf(3);
     const target = join(dir, `Target${LIBRARY_SUFFIX}`);

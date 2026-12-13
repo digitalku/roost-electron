@@ -21,6 +21,13 @@ export interface FolderContextMenuProps {
   /** `null` is the top level, which is the one destination a menu can name. */
   readonly onMoveFolder: (folder: number, parent: number | null) => void;
   readonly onDelete: (folder: SidebarFolderRow) => void;
+  /**
+   * Copies the folder out as a directory (ADR-0080). Absent where it cannot
+   * be offered — a window onto another Roost — and then so is the item.
+   */
+  readonly onExport?: ((folder: SidebarFolderRow) => void) | undefined;
+  // roost-props (temporary): Export file properties… (ADR-0081), absent where onExport is.
+  readonly onExportProperties?: ((folder: SidebarFolderRow) => void) | undefined;
   readonly children: React.ReactNode;
 }
 
@@ -30,6 +37,8 @@ export function FolderContextMenu({
   onRename,
   onMoveFolder,
   onDelete,
+  onExport,
+  onExportProperties, // roost-props (temporary): ADR-0081.
   children,
 }: FolderContextMenuProps): React.JSX.Element {
   return (
@@ -60,6 +69,19 @@ export function FolderContextMenu({
             <span className="menu-mark" />
             <span className="menu-label">Move to top level</span>
           </ContextMenu.Item>
+          {onExport !== undefined && (
+            <ContextMenu.Item className="menu-item" onSelect={() => onExport(row)}>
+              <span className="menu-mark" />
+              <span className="menu-label">Export folder…</span>
+            </ContextMenu.Item>
+          )}
+          {/* roost-props (temporary): Export file properties… (ADR-0081). */}
+          {onExport !== undefined && onExportProperties !== undefined && (
+            <ContextMenu.Item className="menu-item" onSelect={() => onExportProperties(row)}>
+              <span className="menu-mark" />
+              <span className="menu-label">Export file properties…</span>
+            </ContextMenu.Item>
+          )}
           <ContextMenu.Separator className="menu-separator" />
           {/*
             Not drawn in the danger ramp, though what it opens is: the asset

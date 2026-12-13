@@ -1,6 +1,6 @@
 # Roost — Roadmap
 
-Status: **Draft v1** · Last updated: 2026-08-26 · M0, M1, and M2 accepted
+Status: **Draft v1** · Last updated: 2026-12-13 · M0, M1, and M2 accepted; new features again, the Rust rewrite paused
 
 Milestones are sequential and each ends in something demonstrable. A milestone is done only
 when its acceptance criteria pass — not when the code exists.
@@ -458,6 +458,25 @@ support · library merge · on-image annotation.
 ---
 
 ## Decision status
+
+**The Rust rewrite was paused on 2026-12-13**, at the user's word, and **this build takes new
+features again** (*"yang di bekukan yang roost versi rust. yang roost electron ini dikembangkan
+lagi"*). ADR-0076 §4.4's *fixes only* is set aside while the pause lasts. What is added here is
+parity the Rust window has to reach when it resumes, from `47e4d8c`; `../roost`'s `ROADMAP.md`
+says how it reads this build's changes. ADR-0074 parts 2 and 3 are no longer held for the Rust
+window. New ADRs here are numbered from 0080, after the Rust build's 0077–0079, so that both
+builds keep one sequence.
+
+**ADR-0080 — exporting a folder** was proposed and **accepted** on 2026-12-13, every part as
+recommended, and built the same day: **Export folder…** in a folder's menu, the folder a directory
+and its subfolders directories in it, an asset in two copied into both, the trash left behind, a
+count in the status bar and no ×, and not in a window onto another Roost. The first feature after
+the freeze was set aside; no format change.
+
+**ADR-0081 — exporting file properties** was accepted and built on 2026-12-13, every default as
+recommended: **Export file properties…** writes a folder's tags, sources, notes, timelines and
+subtitle tracks for Catalogger, under Export folder…'s paths. **Temporary and not parity**: it is
+removed in one commit, everything marked `roost-props (temporary)`; no format change.
 
 **ADR-0076 — Rust and GTK4 as the application shell** was proposed and **accepted** on
 2026-12-05, every question as recommended. Electron, TypeScript and React give way to Rust and

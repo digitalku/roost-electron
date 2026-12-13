@@ -34,6 +34,8 @@ import type {
   WireFiled,
   WireFolderCover,
   WireFolderDeleted,
+  WireFolderExportReport,
+  WireFolderPropertiesReport, // roost-props (temporary): ADR-0081.
   WireImportReport,
   WireInstallOutcome,
   WireLeftFolder,
@@ -589,6 +591,25 @@ export type Request =
    */
   | { readonly type: "folder:deletePreview"; readonly folder: number }
   /**
+   * Copies a folder out as a directory inside `destination`, its subfolders
+   * as directories in it (ADR-0080). Like `assets:export`, the one direction
+   * that writes into a user's directory, and only one the user chose.
+   * `export:progress` says how far it has got. Not on the remote allowlist.
+   */
+  | { readonly type: "folder:export"; readonly folder: number; readonly destination: string }
+  /**
+   * roost-props (temporary): writes the tags, source, note, timeline and
+   * subtitle tracks of every file under a folder into a new directory inside
+   * `destination`, for Catalogger's Import File Properties (ADR-0081). The
+   * paths are Export folder…'s; `export:progress` says how far it has got. Not
+   * on the remote allowlist. To be removed.
+   */
+  | {
+      readonly type: "folder:exportProperties";
+      readonly folder: number;
+      readonly destination: string;
+    }
+  /**
    * Every tag and every tag group, for the page that arranges them
    * (ADR-0061). Groups are numbered here, because two may share a name.
    */
@@ -1071,6 +1092,8 @@ export interface Responses {
   "folder:find": readonly number[] | null;
   "folder:delete": WireFolderDeleted;
   "folder:deletePreview": WireFolderDeleted;
+  "folder:export": WireFolderExportReport;
+  "folder:exportProperties": WireFolderPropertiesReport; // roost-props (temporary): ADR-0081.
   "tags:list": WireTagList;
   "tag:rename": null;
   "tag:delete": null;
@@ -1704,6 +1727,27 @@ export const REQUEST_VALIDATORS: {
   "folder:deletePreview": (source) => {
     const folder = readFolder(source);
     return folder.ok ? ok({ type: "folder:deletePreview", folder: folder.value }) : folder;
+  },
+
+  "folder:export": (source) => {
+    const folder = readFolder(source);
+    if (!folder.ok) return folder;
+    const destination = readNonEmpty(source, "destination");
+    if (!destination.ok) return destination;
+    return ok({ type: "folder:export", folder: folder.value, destination: destination.value });
+  },
+
+  // roost-props (temporary): Export file properties… (ADR-0081).
+  "folder:exportProperties": (source) => {
+    const folder = readFolder(source);
+    if (!folder.ok) return folder;
+    const destination = readNonEmpty(source, "destination");
+    if (!destination.ok) return destination;
+    return ok({
+      type: "folder:exportProperties",
+      folder: folder.value,
+      destination: destination.value,
+    });
   },
 
   "tags:list": () => ok({ type: "tags:list" }),

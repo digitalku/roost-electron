@@ -57,6 +57,9 @@ export function serve(port: Port, host: EngineHost = new EngineHost()): Server {
       event: { type: "transfer:progress", ...progress },
     } satisfies EventEnvelope);
   };
+  host.onExportProgress = ({ done, total }) => {
+    port.postMessage({ event: { type: "export:progress", done, total } } satisfies EventEnvelope);
+  };
   host.onRenamed = ({ root, name }) => {
     port.postMessage({ event: { type: "library:renamed", root, name } } satisfies EventEnvelope);
   };

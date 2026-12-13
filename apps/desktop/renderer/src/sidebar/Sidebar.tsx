@@ -50,6 +50,10 @@ export interface SidebarProps {
   readonly onNewFolder: (parent: SidebarFolderRow | null) => void;
   readonly onRenameFolder: (folder: SidebarFolderRow) => void;
   readonly onDeleteFolder: (folder: SidebarFolderRow) => void;
+  /** Export folder… (ADR-0080); absent in a window onto another Roost. */
+  readonly onExportFolder?: ((folder: SidebarFolderRow) => void) | undefined;
+  // roost-props (temporary): Export file properties… (ADR-0081).
+  readonly onExportFolderProperties?: ((folder: SidebarFolderRow) => void) | undefined;
   /**
    * Assets were dropped on a folder (`UI_SPEC.md` §4.3).
    *
@@ -85,6 +89,8 @@ export function Sidebar({
   onNewFolder,
   onRenameFolder,
   onDeleteFolder,
+  onExportFolder,
+  onExportFolderProperties, // roost-props (temporary): ADR-0081.
   onDropAssets,
   onMoveFolder,
   onEmptyTrash,
@@ -113,6 +119,9 @@ export function Sidebar({
         onNewFolder={onNewFolder}
         onRename={onRenameFolder}
         onDelete={onDeleteFolder}
+        onExport={onExportFolder}
+        // roost-props (temporary): ADR-0081.
+        onExportProperties={onExportFolderProperties}
         onDropAssets={onDropAssets}
         onMoveFolder={onMoveFolder}
       />
@@ -142,6 +151,8 @@ function Folders({
   onNewFolder,
   onRename,
   onDelete,
+  onExport,
+  onExportProperties, // roost-props (temporary): ADR-0081.
   onDropAssets,
   onMoveFolder,
 }: {
@@ -153,6 +164,9 @@ function Folders({
   readonly onNewFolder: (parent: SidebarFolderRow | null) => void;
   readonly onRename: (folder: SidebarFolderRow) => void;
   readonly onDelete: (folder: SidebarFolderRow) => void;
+  readonly onExport: ((folder: SidebarFolderRow) => void) | undefined;
+  // roost-props (temporary): ADR-0081.
+  readonly onExportProperties: ((folder: SidebarFolderRow) => void) | undefined;
   readonly onDropAssets: (folder: SidebarFolderRow, ids: readonly string[], copy: boolean) => void;
   readonly onMoveFolder: (folder: number, parent: number | null) => void;
 }): React.JSX.Element {
@@ -421,6 +435,9 @@ function Folders({
               onRename={command(onRename)}
               onMoveFolder={(folder, parent) => onMoveFolder(folder, parent)}
               onDelete={command(onDelete)}
+              onExport={onExport}
+              // roost-props (temporary): ADR-0081.
+              onExportProperties={onExportProperties}
             >
               {/*
                   Drag handlers on a row that is not itself a control. The

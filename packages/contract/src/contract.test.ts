@@ -98,6 +98,20 @@ describe("validating a request", () => {
     ).toMatchObject({ ok: true, value: { password: "x" } });
   });
 
+  // roost-props (temporary): Export file properties… (ADR-0081).
+  it("takes a folder and a destination for exporting its file properties", () => {
+    expect(
+      checkRequest({ type: "folder:exportProperties", folder: 7, destination: "/out", extra: 1 }),
+    ).toEqual({
+      ok: true,
+      value: { type: "folder:exportProperties", folder: 7, destination: "/out" },
+    });
+    expect(checkRequest({ type: "folder:exportProperties", folder: 7, destination: " " }).ok).toBe(
+      false,
+    );
+    expect(checkRequest({ type: "folder:exportProperties", destination: "/out" }).ok).toBe(false);
+  });
+
   it("has a validator for every request type", () => {
     // The mapped type is what actually enforces this — a member without a
     // validator does not compile. This asserts the list the engine dispatches
@@ -162,6 +176,8 @@ describe("validating a request", () => {
       "folder:find",
       "folder:delete",
       "folder:deletePreview",
+      "folder:export",
+      "folder:exportProperties", // roost-props (temporary): ADR-0081.
       "tags:list",
       "tag:rename",
       "tag:delete",

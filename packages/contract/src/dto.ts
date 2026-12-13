@@ -1469,6 +1469,40 @@ export interface WireExportReport {
 }
 
 /**
+ * What exporting a folder did (ADR-0080): {@link WireExportReport}, the
+ * directory made for it inside the one chosen, by name alone, and how many
+ * directories that came to. A name the destination already held is numbered,
+ * so `directory` is what the status bar says rather than what was asked for.
+ */
+export interface WireFolderExportReport extends WireExportReport {
+  readonly directory: string;
+  readonly folders: number;
+}
+
+/**
+ * roost-props (temporary): what exporting a folder's file properties did
+ * (ADR-0081). `directory` is the one made inside the one chosen, `Bali
+ * properties` or numbered; `files` the files listed, an asset in two subfolders
+ * twice; `missing` files and tracks whose file the library does not have.
+ */
+export interface WireFolderPropertiesReport {
+  readonly directory: string;
+  readonly files: number;
+  readonly subtitles: number;
+  readonly missing: number;
+  readonly failed: number;
+}
+
+/**
+ * How far exporting a folder has got (ADR-0080), in copies: an asset in two of
+ * its folders is two.
+ */
+export interface WireExportProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
  * What moving or copying into another library did (ADR-0054).
  *
  * `failed` is a count: the names are in the engine's log, and the status bar

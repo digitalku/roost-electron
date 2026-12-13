@@ -32,6 +32,12 @@ import { ConfirmDialog } from "./ConfirmDialog.js";
 import { Credit } from "./Credit.js";
 import { DeriveStatus, useDeriveStatus } from "./DeriveStatus.js";
 import { dragGoesOut, dragOutEnded, dragOutStarted } from "./dnd.js";
+import { FolderExportStatus, useFolderExport } from "./FolderExport.js";
+// roost-props (temporary): Export file properties… (ADR-0081).
+import {
+  FolderPropertiesExportStatus,
+  useFolderPropertiesExport,
+} from "./FolderPropertiesExport.js";
 import { FilterBar } from "./filter/FilterBar.js";
 import { useFacetScope } from "./filter/vocabulary.js";
 import { childrenOf, parentOf } from "./folders.js";
@@ -1770,6 +1776,18 @@ function LibraryView({
     onProblem: setActed,
     onLeft: deselectLeft,
   });
+  const exportingFolder = useFolderExport({ onNote: noteResult, onProblem: setActed });
+  // Not offered in a window onto another Roost (ADR-0080): the request is not
+  // on the remote allowlist, so the item is absent rather than refused.
+  const exportFolder = opened.summary.remote === undefined ? exportingFolder.start : undefined;
+  // roost-props (temporary): Export file properties… (ADR-0081), where Export folder… is.
+  const exportingProperties = useFolderPropertiesExport({
+    onNote: noteResult,
+    onProblem: setActed,
+    folderExportRunning: exportingFolder.running !== undefined,
+  });
+  const exportProperties =
+    opened.summary.remote === undefined ? exportingProperties.start : undefined;
 
   /**
    * Assets this window trashed, restored or deleted: their rows go, and the
@@ -2101,6 +2119,8 @@ function LibraryView({
       onRename: renameFolder,
       onMoveFolder: moveFolder,
       onDelete: deleteFolder,
+      onExport: exportFolder,
+      onExportProperties: exportProperties, // roost-props (temporary): ADR-0081.
       onDropAssets: dropOnFolder,
     };
   }, [
@@ -2113,6 +2133,8 @@ function LibraryView({
     renameFolder,
     moveFolder,
     deleteFolder,
+    exportFolder,
+    exportProperties, // roost-props (temporary): ADR-0081.
     dropOnFolder,
   ]);
 
@@ -2710,6 +2732,9 @@ function LibraryView({
                 onNewFolder={newFolder}
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
+                onExportFolder={exportFolder}
+                // roost-props (temporary): ADR-0081.
+                onExportFolderProperties={exportProperties}
                 onDropAssets={dropOnFolder}
                 onMoveFolder={moveFolder}
                 onEmptyTrash={trashing.emptyTrash}
@@ -3064,6 +3089,9 @@ function LibraryView({
         )}
         <ImportStatus importing={importing} />
         <TransferStatus transferring={transferring} />
+        <FolderExportStatus exporting={exportingFolder} />
+        {/* roost-props (temporary): ADR-0081. */}
+        <FolderPropertiesExportStatus exporting={exportingProperties} />
         <DeriveStatus status={derives.status} />
         {/* Quiet and permanent for as long as it is true: another build holds
             meaning this one cannot show, and only the person can act on it. */}

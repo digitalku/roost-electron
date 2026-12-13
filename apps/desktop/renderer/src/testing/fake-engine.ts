@@ -1436,6 +1436,26 @@ export class FakeEngine {
           ...this.#options.exportReport,
         });
 
+      // roost-props (temporary): Export file properties… (ADR-0081).
+      case "folder:exportProperties":
+        return ok({
+          directory: `${this.folders.find((row) => row.folder === request.folder)?.name ?? "Folder"} properties`,
+          files: 0,
+          subtitles: 0,
+          missing: 0,
+          failed: 0,
+        });
+
+      case "folder:export":
+        return ok({
+          exported: 0,
+          renamed: 0,
+          missing: 0,
+          failed: 0,
+          directory: this.folders.find((row) => row.folder === request.folder)?.name ?? "Folder",
+          folders: 1,
+        });
+
       // A move takes the assets out of this library, as the engine's does once
       // the target holds them; a copy leaves it as it was.
       case "assets:transfer": {

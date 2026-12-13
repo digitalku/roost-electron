@@ -94,6 +94,10 @@ export interface FolderTiles {
   readonly onRename: (row: SidebarFolderRow) => void;
   readonly onMoveFolder: (folder: number, parent: number | null) => void;
   readonly onDelete: (row: SidebarFolderRow) => void;
+  /** Export folder… (ADR-0080); absent in a window onto another Roost. */
+  readonly onExport?: ((row: SidebarFolderRow) => void) | undefined;
+  // roost-props (temporary): Export file properties… (ADR-0081).
+  readonly onExportProperties?: ((row: SidebarFolderRow) => void) | undefined;
   /**
    * Assets dropped on a tile (`UI_SPEC.md` §4.3).
    *
@@ -968,6 +972,9 @@ export function Grid({
                   onRename={folders.onRename}
                   onMoveFolder={folders.onMoveFolder}
                   onDelete={folders.onDelete}
+                  onExport={folders.onExport}
+                  // roost-props (temporary): ADR-0081.
+                  onExportProperties={folders.onExportProperties}
                 >
                   <ConnectedFolderCell
                     row={row}

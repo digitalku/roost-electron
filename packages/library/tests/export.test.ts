@@ -2,7 +2,17 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AssetId } from "@roost/core";
-import { exportAssets, importInto, Library, renameAsset } from "@roost/library";
+import {
+  addToFolder,
+  createFolder,
+  exportAssets,
+  exportFolder,
+  type FolderExportProgress,
+  importInto,
+  Library,
+  renameAsset,
+  trashAssets,
+} from "@roost/library";
 import { gradient } from "@roost/media";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -124,5 +134,123 @@ describe("exporting originals out of a library", () => {
 
     expect(report.exported).toBe(1);
     expect(await readdir(nested)).toHaveLength(1);
+  });
+});
+
+describe("exporting a folder as a directory (ADR-0080)", () => {
+  let dir: string;
+  let out: string;
+  let library: Library;
+  let ids: AssetId[];
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "roost-export-folder-"));
+    out = join(dir, "out");
+    const source = join(dir, "pictures");
+    await mkdir(source, { recursive: true });
+    for (const [index, name] of ["alpha.png", "beta.png", "gamma.png", "delta.png"].entries()) {
+      await writeFile(join(source, name), await gradient(40, 30, index + 1, "png"));
+    }
+    library = await Library.create(join(dir, "library"), "test");
+    await importInto(library, [source]);
+    ids = library.db.repo.allIds();
+  });
+
+  afterEach(async () => {
+    await library.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const idOf = (name: string): AssetId =>
+    ids.find((id) => library.db.repo.findAsset(id)?.name === name) as AssetId;
+
+  /** Every file under `root`, as paths relative to it, sorted. */
+  const tree = async (root: string): Promise<string[]> =>
+    (await readdir(root, { recursive: true, withFileTypes: true }))
+      .map(
+        (entry) =>
+          join(entry.parentPath.slice(root.length + 1), entry.name) +
+          (entry.isDirectory() ? "/" : ""),
+      )
+      .sort();
+
+  it("makes the folder a directory and its subfolders directories inside it", async () => {
+    const bali = await createFolder(library, "Bali", null);
+    const beach = await createFolder(library, "Beach", bali);
+    const night = await createFolder(library, "Night", beach);
+    await createFolder(library, "Empty", bali);
+    await addToFolder(library, [idOf("alpha")], bali);
+    await addToFolder(library, [idOf("beta")], beach);
+    await addToFolder(library, [idOf("gamma")], night);
+    await addToFolder(library, [idOf("delta")], await createFolder(library, "Elsewhere", null));
+
+    const report = await exportFolder(library, bali, out);
+
+    expect(report).toEqual({
+      exported: 3,
+      renamed: 0,
+      missing: 0,
+      failed: 0,
+      directory: "Bali",
+      folders: 4,
+    });
+    expect(await tree(out)).toEqual([
+      "Bali/",
+      "Bali/Beach/",
+      "Bali/Beach/Night/",
+      "Bali/Beach/Night/gamma.png",
+      "Bali/Beach/beta.png",
+      "Bali/Empty/",
+      "Bali/alpha.png",
+    ]);
+  });
+
+  it("copies an asset in two folders of the subtree into both, and counts both", async () => {
+    const bali = await createFolder(library, "Bali", null);
+    const beach = await createFolder(library, "Beach", bali);
+    await addToFolder(library, [idOf("alpha")], bali);
+    await addToFolder(library, [idOf("alpha")], beach);
+
+    const seen: FolderExportProgress[] = [];
+    const report = await exportFolder(library, bali, out, (progress) => seen.push(progress));
+
+    expect(report.exported).toBe(2);
+    expect(await tree(out)).toEqual([
+      "Bali/",
+      "Bali/Beach/",
+      "Bali/Beach/alpha.png",
+      "Bali/alpha.png",
+    ]);
+    expect(seen.at(0)).toEqual({ done: 0, total: 2 });
+    expect(seen.at(-1)).toEqual({ done: 2, total: 2 });
+  });
+
+  it("leaves the trash behind", async () => {
+    const bali = await createFolder(library, "Bali", null);
+    await addToFolder(library, [idOf("alpha"), idOf("beta")], bali);
+    await trashAssets(library, [idOf("beta")]);
+
+    const report = await exportFolder(library, bali, out);
+
+    expect(report.exported).toBe(1);
+    expect(await tree(out)).toEqual(["Bali/", "Bali/alpha.png"]);
+  });
+
+  it("makes a new directory beside one of the same name, never into it", async () => {
+    const bali = await createFolder(library, "Bali", null);
+    await addToFolder(library, [idOf("alpha")], bali);
+
+    await exportFolder(library, bali, out);
+    const again = await exportFolder(library, bali, out);
+
+    expect(again.directory).toBe("Bali (2)");
+    expect(again.renamed).toBe(0);
+    expect(await tree(out)).toEqual(["Bali (2)/", "Bali (2)/alpha.png", "Bali/", "Bali/alpha.png"]);
+  });
+
+  it("refuses a folder the library does not have", async () => {
+    await expect(exportFolder(library, 9999, out)).rejects.toMatchObject({
+      code: "unknown_folder",
+    });
   });
 });
