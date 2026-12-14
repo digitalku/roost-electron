@@ -61,6 +61,17 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-14">
+      <description>
+        <p>A folder can be copied out of the library as it is shown.</p>
+        <ul>
+          <li>Export folder… in a folder's menu copies it out as a directory, with its subfolders as directories inside it.</li>
+          <li>Export file properties… writes the tags, source, note and timeline of every file in a folder, with its subtitles, for Catalogger's Import File Properties.</li>
+          <li>When an import finds files already in the library, Show them selects them and says which folder each is in.</li>
+          <li>A very large library opens faster after another Roost has written to it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-11-29">
       <description>
         <p>A library can be opened from another computer on the same network.</p>

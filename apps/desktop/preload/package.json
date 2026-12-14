@@ -1,6 +1,6 @@
 {
   "name": "@roost/desktop-preload",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "The contextBridge surface, and nothing else. CommonJS, because a sandboxed preload cannot be ESM.",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@roost/server",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Sharing a library on the local network: HTTP routes, pairing, devices and events for a phone (ADR-0072).",
